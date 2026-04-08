@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, CheckCircle, XCircle, List } from 'lucide-react';
 import { useForm } from 'react-hook-form';
@@ -42,6 +42,29 @@ export default function LeavePage() {
     queryFn: () => leaveService.getPending(),
     enabled: isAdminOrHR,
   });
+
+  // Map of employeeId -> balance
+  const [employeeBalances, setEmployeeBalances] = useState<Record<string, any>>({});
+
+  useEffect(() => {
+    const pendingList = pendingData?.data?.data || [];
+    if (!isAdminOrHR || pendingList.length === 0) return;
+    const uniqueIds = Array.from(new Set(pendingList.map((p: any) => p.employeeId?._id || p.employeeId))).filter(Boolean) as string[];
+    (async () => {
+      try {
+        const results = await Promise.all(uniqueIds.map((eid: string) =>
+          leaveService.getBalance(undefined, eid)
+            .then((res: any) => ({ eid, data: res?.data?.data }))
+            .catch(() => ({ eid, data: null }))
+        ));
+        const map: Record<string, any> = {};
+        results.forEach((r: any) => { if (r && r.eid) map[r.eid] = r.data; });
+        setEmployeeBalances(map);
+      } catch (e) {
+        // ignore
+      }
+    })();
+  }, [pendingData, isAdminOrHR]);
 
   const { data: allLeavesData, isLoading: allLoading } = useQuery({
     queryKey: ['all-leaves', filterStatus, filterMonth, filterYear],

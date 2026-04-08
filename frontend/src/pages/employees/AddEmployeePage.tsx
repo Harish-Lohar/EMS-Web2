@@ -46,11 +46,14 @@ export default function AddEmployeePage() {
   const createMutation = useMutation({
     mutationFn: (data: any) => employeeService.create(data),
     onSuccess: (res: any) => {
-      const { data: emp, tempPassword } = res.data?.data ?? res.data;
-      const password = tempPassword || null;
+      const payload = res?.data?.data ?? res?.data ?? res;
+      const emp = payload?.data ?? payload;
+      const tempPassword = payload?.tempPassword ?? null;
+      const password = tempPassword ?? null;
+
       if (password) {
         // Auto-generated temp password — show credentials modal
-        setCredentials({ email: emp.email, password });
+        setCredentials({ email: emp?.email ?? '', password });
       } else {
         toast.success('Employee created successfully');
         navigate('/employees');

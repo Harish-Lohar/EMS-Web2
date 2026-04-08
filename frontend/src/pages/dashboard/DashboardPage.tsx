@@ -140,7 +140,7 @@ export default function DashboardPage() {
               <div key={emp._id} className="flex items-center gap-3 py-3">
                 <div className="w-9 h-9 bg-primary-100 rounded-full flex items-center justify-center">
                   <span className="text-primary-700 text-xs font-semibold">
-                    {emp.firstName[0]}{emp.lastName[0]}
+                    {`${emp.firstName?.[0] ?? ''}${emp.lastName?.[0] ?? ''}`}
                   </span>
                 </div>
                 <div className="flex-1">

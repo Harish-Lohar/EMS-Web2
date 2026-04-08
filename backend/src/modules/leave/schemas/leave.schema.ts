@@ -79,10 +79,16 @@ export class LeaveBalance {
 
   @Prop({ default: 12 }) casualTotal: number;
   @Prop({ default: 0 }) casualUsed: number;
+  @Prop({ default: 0 }) casualAccrued: number;
+
   @Prop({ default: 12 }) sickTotal: number;
   @Prop({ default: 0 }) sickUsed: number;
+  @Prop({ default: 0 }) sickAccrued: number;
+
   @Prop({ default: 15 }) earnedTotal: number;
   @Prop({ default: 0 }) earnedUsed: number;
+  @Prop({ default: 0 }) earnedAccrued: number;
+
   @Prop({ default: 0 }) unpaidUsed: number;
   @Prop({ default: 0 }) compensatoryTotal: number;
   @Prop({ default: 0 }) compensatoryUsed: number;

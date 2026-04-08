@@ -37,7 +37,8 @@ export default function EmployeesPage() {
     mutationFn: (id: string) => employeeService.delete(id),
     onSuccess: () => {
       toast.success('Employee deleted');
-      qc.invalidateQueries({ queryKey: ['employees'] });
+      // Invalidate any employees query regardless of filters
+      qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'employees' });
     },
   });
 
@@ -114,7 +115,7 @@ export default function EmployeesPage() {
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
                             <span className="text-primary-700 text-xs font-semibold">
-                              {emp.firstName[0]}{emp.lastName[0]}
+                              {`${emp.firstName?.[0] ?? ''}${emp.lastName?.[0] ?? ''}`}
                             </span>
                           </div>
                           <div>
