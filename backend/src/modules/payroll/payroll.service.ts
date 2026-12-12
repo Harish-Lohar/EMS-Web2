@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ForbiddenException, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { InjectQueue } from '@nestjs/bull';
@@ -13,22 +13,60 @@ import { SettingsService } from '../settings/settings.service';
 
 @Injectable()
 export class PayrollService {
+  private readonly logger = new Logger(PayrollService.name);
+
   constructor(
     @InjectModel(Payroll.name) private payrollModel: Model<PayrollDocument>,
     @InjectModel(Employee.name) private employeeModel: Model<EmployeeDocument>,
     @InjectModel(Attendance.name) private attendanceModel: Model<AttendanceDocument>,
     @InjectModel(Holiday.name) private holidayModel: Model<HolidayDocument>,
     private settingsService: SettingsService,
-    @InjectQueue('payroll') private payrollQueue: Queue,
+    @Optional() @InjectQueue('payroll') private payrollQueue?: Queue,
   ) {}
 
   async generateMonthlyPayroll(month: number, year: number, processedBy: string) {
-    // Queue the job for background processing
-    const job = await this.payrollQueue.add('generate-payroll', {
-      month, year, processedBy,
-    }, { attempts: 3, backoff: 5000 });
+    if (this.payrollQueue) {
+      // Queue the job for background processing
+      const job = await this.payrollQueue.add('generate-payroll', {
+        month, year, processedBy,
+      }, { attempts: 3, backoff: 5000 });
 
-    return { message: `Payroll generation for ${month}/${year} queued`, data: { jobId: job.id } };
+      return { message: `Payroll generation for ${month}/${year} queued`, data: { jobId: job.id } };
+    }
+
+    // No Redis configured → process inline (deployments without a queue)
+    this.logger.log(`No queue configured — processing payroll for ${month}/${year} inline`);
+    const result = await this.runPayrollGeneration(month, year, processedBy);
+    return { message: `Payroll generation for ${month}/${year} completed`, data: result };
+  }
+
+  /**
+   * Generate payroll for every active employee. Used by the queue processor
+   * (background) and as the inline fallback when Redis is not configured.
+   */
+  async runPayrollGeneration(
+    month: number,
+    year: number,
+    processedBy: string,
+    onProgress?: (done: number, total: number) => void,
+  ) {
+    const employees = await this.employeeModel.find({ status: 'active' }).select('_id');
+    let processed = 0;
+    const errors: string[] = [];
+
+    for (const employee of employees) {
+      try {
+        await this.processPayrollForEmployee(employee._id.toString(), month, year, processedBy);
+        processed++;
+        onProgress?.(processed, employees.length);
+      } catch (err) {
+        errors.push(`${employee._id}: ${err.message}`);
+        this.logger.error(`Failed to process payroll for ${employee._id}: ${err.message}`);
+      }
+    }
+
+    this.logger.log(`Payroll processed: ${processed}/${employees.length} employees`);
+    return { processed, total: employees.length, errors };
   }
 
   async processPayrollForEmployee(employeeId: string, month: number, year: number, processedBy: string) {

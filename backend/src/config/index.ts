@@ -1,4 +1,11 @@
+import * as dotenv from 'dotenv';
 import { registerAs } from '@nestjs/config';
+
+// Load .env synchronously so module-time flags (queueEnabled) see the same
+// values ConfigModule will later load. First file wins, matching
+// ConfigModule's envFilePath order: ['.env.local', '.env'].
+dotenv.config({ path: '.env.local' });
+dotenv.config({ path: '.env' });
 
 export const appConfig = registerAs('app', () => ({
   port: parseInt(process.env.PORT, 10) || 3001,
@@ -17,6 +24,11 @@ export const jwtConfig = registerAs('jwt', () => ({
   accessExpiry: process.env.JWT_ACCESS_EXPIRY || '15m',
   refreshExpiry: process.env.JWT_REFRESH_EXPIRY || '7d',
 }));
+
+// BullMQ (payroll queue) is optional: enabled only when REDIS_HOST is set.
+// Without it, payroll generation falls back to inline processing — lets the
+// app deploy to free tiers that don't offer Redis.
+export const queueEnabled = !!process.env.REDIS_HOST;
 
 export const redisConfig = registerAs('redis', () => ({
   host: process.env.REDIS_HOST || 'localhost',

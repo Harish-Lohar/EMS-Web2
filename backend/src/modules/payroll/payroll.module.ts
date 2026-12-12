@@ -9,6 +9,7 @@ import { Employee, EmployeeSchema } from '../employees/schemas/employee.schema';
 import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.schema';
 import { Holiday, HolidaySchema } from '../holidays/schemas/holiday.schema';
 import { SettingsModule } from '../settings/settings.module';
+import { queueEnabled } from '../../config';
 
 @Module({
   imports: [
@@ -18,7 +19,7 @@ import { SettingsModule } from '../settings/settings.module';
       { name: Attendance.name, schema: AttendanceSchema },
       { name: Holiday.name, schema: HolidaySchema },
     ]),
-    BullModule.registerQueue({ name: 'payroll' }),
+    ...(queueEnabled ? [BullModule.registerQueue({ name: 'payroll' })] : []),
     SettingsModule,
   ],
   controllers: [PayrollController],

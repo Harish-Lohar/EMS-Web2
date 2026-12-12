@@ -92,7 +92,7 @@ describe('PayrollService', () => {
       const result = await service.generateMonthlyPayroll(1, 2024, processerId.toString());
 
       expect(result.message).toContain('queued');
-      expect(result.data.jobId).toBe('job-123');
+      expect((result.data as { jobId: string }).jobId).toBe('job-123');
       expect(mockPayrollQueue.add).toHaveBeenCalledWith(
         'generate-payroll',
         { month: 1, year: 2024, processedBy: processerId.toString() },

@@ -19,7 +19,7 @@ import { HolidaysModule } from './modules/holidays/holidays.module';
 import { LeaveTypesModule } from './modules/leave-types/leave-types.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { SettingsModule } from './modules/settings/settings.module';
-import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig } from './config';
+import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig, queueEnabled } from './config';
 
 @Module({
   imports: [
@@ -45,17 +45,21 @@ import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig } f
     // Cron jobs
     ScheduleModule.forRoot(),
 
-    // BullMQ / Redis
-    BullModule.forRootAsync({
-      inject: [ConfigService],
-      useFactory: (config: ConfigService) => ({
-        redis: {
-          host: config.get<string>('redis.host', 'localhost'),
-          port: config.get<number>('redis.port', 6379),
-          password: config.get<string>('redis.password'),
-        },
-      }),
-    }),
+    // BullMQ / Redis — optional; payroll runs inline when Redis is not configured
+    ...(queueEnabled
+      ? [
+          BullModule.forRootAsync({
+            inject: [ConfigService],
+            useFactory: (config: ConfigService) => ({
+              redis: {
+                host: config.get<string>('redis.host', 'localhost'),
+                port: config.get<number>('redis.port', 6379),
+                password: config.get<string>('redis.password'),
+              },
+            }),
+          }),
+        ]
+      : []),
 
     // Winston logger
     WinstonModule.forRoot({

@@ -33,7 +33,7 @@ describe('PayrollController', () => {
       const result = await controller.generate({ month: 1, year: 2024 }, 'admin-id');
 
       expect(mockPayrollService.generateMonthlyPayroll).toHaveBeenCalledWith(1, 2024, 'admin-id');
-      expect(result.data.jobId).toBe('1');
+      expect((result.data as { jobId: string }).jobId).toBe('1');
     });
   });
 
