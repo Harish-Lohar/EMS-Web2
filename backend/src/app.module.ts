@@ -20,6 +20,7 @@ import { LeaveTypesModule } from './modules/leave-types/leave-types.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { SettingsModule } from './modules/settings/settings.module';
 import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig, queueEnabled } from './config';
+import { HealthController } from './health.controller';
 
 @Module({
   imports: [
@@ -99,5 +100,6 @@ import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig, qu
     NotificationsModule,
     SettingsModule,
   ],
+  controllers: [HealthController],
 })
 export class AppModule {}

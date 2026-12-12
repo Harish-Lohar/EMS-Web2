@@ -1,0 +1,33 @@
+# Render blueprint — EMS backend (NestJS)
+# Deploy: Render dashboard → New → Blueprint → connect this repo
+services:
+  - type: web
+    name: ems-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start:prod
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: MONGODB_DB_NAME
+        value: ems_db
+      # Set these two in the Render dashboard after creating the service:
+      - key: MONGODB_URI
+        sync: false        # paste your Atlas connection string
+      - key: FRONTEND_URL
+        sync: false        # paste your Netlify site URL (CORS origin)
+      # Auto-generated secrets (visible in dashboard, can be regenerated):
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: JWT_ACCESS_EXPIRY
+        value: 15m
+      - key: JWT_REFRESH_EXPIRY
+        value: 7d
+      # NOTE: REDIS_HOST is intentionally omitted → payroll generation runs
+      # inline instead of via the BullMQ queue (no Redis needed on free tier).
+      # To re-enable the queue later, add REDIS_HOST/REDIS_PORT here.
