@@ -2,7 +2,7 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import * as dayjs from 'dayjs';
+import dayjs from 'dayjs';
 import { Attendance, AttendanceDocument, AttendanceStatus } from './schemas/attendance.schema';
 import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
 import { Holiday, HolidayDocument } from '../holidays/schemas/holiday.schema';

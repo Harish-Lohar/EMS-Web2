@@ -1,8 +1,8 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import * as PDFDocument from 'pdfkit';
-import * as dayjs from 'dayjs';
+import PDFDocument from 'pdfkit';
+import dayjs from 'dayjs';
 import { Exit, ExitDocument, ExitStatus, ExitType } from './schemas/exit.schema';
 import { Employee, EmployeeDocument, EmploymentStatus } from '../employees/schemas/employee.schema';
 

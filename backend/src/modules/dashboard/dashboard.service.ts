@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
-import * as dayjs from 'dayjs';
+import dayjs from 'dayjs';
 import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
 import { Attendance, AttendanceDocument } from '../attendance/schemas/attendance.schema';
 import { LeaveRequest, LeaveRequestDocument } from '../leave/schemas/leave-request.schema';

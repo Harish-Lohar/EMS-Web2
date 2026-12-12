@@ -31,3 +31,6 @@ FINAL_TEST_REPORT.md
 TESTING_REPORT.md
 QUICK_START_GUIDE.md
 LEAVE_INTEGRATION_SUMMARY.md
+
+# editor backup files
+*.backup

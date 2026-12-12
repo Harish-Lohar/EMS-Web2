@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
-import * as dayjs from 'dayjs';
+import dayjs from 'dayjs';
 import { LeaveBalance, LeaveBalanceDocument } from './schemas/leave-balance.schema';
 import { LeaveType, LeaveTypeDocument } from '../leave-types/schemas/leave-type.schema';
 import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
