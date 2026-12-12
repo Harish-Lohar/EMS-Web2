@@ -16,6 +16,9 @@ import { DocumentsModule } from './modules/documents/documents.module';
 import { ExitModule } from './modules/exit/exit.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
 import { HolidaysModule } from './modules/holidays/holidays.module';
+import { LeaveTypesModule } from './modules/leave-types/leave-types.module';
+import { NotificationsModule } from './modules/notifications/notifications.module';
+import { SettingsModule } from './modules/settings/settings.module';
 import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig } from './config';
 
 @Module({
@@ -88,6 +91,9 @@ import { appConfig, databaseConfig, jwtConfig, redisConfig, cloudinaryConfig } f
     ExitModule,
     DashboardModule,
     HolidaysModule,
+    LeaveTypesModule,
+    NotificationsModule,
+    SettingsModule,
   ],
 })
 export class AppModule {}

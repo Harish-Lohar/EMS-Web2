@@ -58,8 +58,8 @@ export class PayrollController {
 
   @Get(':id/slip')
   @ApiOperation({ summary: 'Download salary slip PDF' })
-  async downloadSlip(@Param('id') id: string, @Res({ passthrough: true }) res: Response) {
-    const pdfBuffer = await this.payrollService.generateSalarySlipPDF(id);
+  async downloadSlip(@Param('id') id: string, @CurrentUser() user: any, @Res({ passthrough: true }) res: Response) {
+    const pdfBuffer = await this.payrollService.generateSalarySlipPDF(id, user.employeeId?.toString() || user._id, user.role);
     res.set({
       'Content-Type': 'application/pdf',
       'Content-Disposition': `attachment; filename="salary-slip-${id}.pdf"`,

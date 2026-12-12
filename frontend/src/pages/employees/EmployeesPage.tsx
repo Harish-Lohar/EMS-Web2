@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
-import { Plus, Search, Filter, MoreHorizontal, Edit, Trash2, Eye } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Plus, Search, Edit, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { employeeService } from '../../services';
 import { useAuthStore } from '../../store/authStore';
@@ -17,6 +17,7 @@ const statusColors: Record<string, string> = {
 export default function EmployeesPage() {
   const { user } = useAuthStore();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [department, setDepartment] = useState('');
   const [page, setPage] = useState(1);
@@ -37,7 +38,6 @@ export default function EmployeesPage() {
     mutationFn: (id: string) => employeeService.delete(id),
     onSuccess: () => {
       toast.success('Employee deleted');
-      // Invalidate any employees query regardless of filters
       qc.invalidateQueries({ predicate: (query) => query.queryKey[0] === 'employees' });
     },
   });
@@ -84,120 +84,112 @@ export default function EmployeesPage() {
       </div>
 
       {/* Table */}
-      <div className="card p-0 overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="bg-gray-50 border-b border-gray-100">
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Employee</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">ID</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Department</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Designation</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Status</th>
-                <th className="text-left px-4 py-3 font-medium text-gray-600">Joined</th>
-                <th className="px-4 py-3" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-gray-50">
-              {isLoading
-                ? [...Array(5)].map((_, i) => (
-                    <tr key={i}>
-                      {[...Array(7)].map((_, j) => (
-                        <td key={j} className="px-4 py-3">
-                          <div className="h-4 bg-gray-100 rounded animate-pulse" />
-                        </td>
-                      ))}
-                    </tr>
-                  ))
-                : employees.map((emp: any) => (
-                    <tr key={emp._id} className="hover:bg-gray-50">
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                            <span className="text-primary-700 text-xs font-semibold">
-                              {`${emp.firstName?.[0] ?? ''}${emp.lastName?.[0] ?? ''}`}
-                            </span>
-                          </div>
-                          <div>
-                            <p className="font-medium text-gray-900">{emp.firstName} {emp.lastName}</p>
-                            <p className="text-xs text-gray-500">{emp.email}</p>
-                          </div>
+      <div className="card overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="bg-gray-50 border-b border-gray-100">
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Employee</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">ID</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Department</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Designation</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Status</th>
+              <th className="text-left px-4 py-3 font-medium text-gray-600 whitespace-nowrap">Joined</th>
+              <th className="px-4 py-3" />
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-gray-50">
+            {isLoading
+              ? [...Array(5)].map((_, i) => (
+                  <tr key={i}>
+                    {[...Array(7)].map((_, j) => (
+                      <td key={j} className="px-4 py-3">
+                        <div className="h-4 bg-gray-100 rounded animate-pulse" />
+                      </td>
+                    ))}
+                  </tr>
+                ))
+              : employees.map((emp: any) => (
+                  <tr key={emp._id} className="hover:bg-gray-50">
+                    <td className="px-4 py-3 cursor-pointer whitespace-nowrap" onClick={() => navigate(`/employees/${emp._id}`)}>
+                      <div className="flex items-center gap-3">
+                        <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                          <span className="text-primary-700 text-xs font-semibold">
+                            {`${emp.firstName?.[0] ?? ''}${emp.lastName?.[0] ?? ''}`}
+                          </span>
                         </div>
-                      </td>
-                      <td className="px-4 py-3 text-gray-600">{emp.employeeId}</td>
-                      <td className="px-4 py-3 text-gray-600">{emp.department}</td>
-                      <td className="px-4 py-3 text-gray-600">{emp.designation}</td>
-                      <td className="px-4 py-3">
-                        <span className={statusColors[emp.status] || 'badge-gray'}>
-                          {emp.status?.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-gray-500">
-                        {emp.dateOfJoining
-                          ? new Date(emp.dateOfJoining).toLocaleDateString()
-                          : '-'}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
+                        <div>
+                          <p className="font-medium text-gray-900 hover:text-primary-600">{emp.firstName} {emp.lastName}</p>
+                          <p className="text-xs text-gray-500">{emp.email}</p>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{emp.employeeId}</td>
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{emp.department}</td>
+                    <td className="px-4 py-3 text-gray-600 whitespace-nowrap">{emp.designation}</td>
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      <span className={statusColors[emp.status] || 'badge-gray'}>
+                        {emp.status?.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-gray-500 whitespace-nowrap">
+                      {emp.dateOfJoining
+                        ? new Date(emp.dateOfJoining).toLocaleDateString()
+                        : '-'}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-1">
+                        {canEdit && (
                           <Link
-                            to={`/employees/${emp._id}`}
-                            className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded"
+                            to={`/employees/${emp._id}/edit`}
+                            className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
                           >
-                            <Eye size={15} />
+                            <Edit size={15} />
                           </Link>
-                          {canEdit && (
-                            <Link
-                              to={`/employees/${emp._id}/edit`}
-                              className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded"
-                            >
-                              <Edit size={15} />
-                            </Link>
-                          )}
-                          {canEdit && (
-                            <button
-                              onClick={() => {
-                                if (confirm('Delete this employee?')) {
-                                  deleteMutation.mutate(emp._id);
-                                }
-                              }}
-                              className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Pagination */}
-        {pagination.totalPages > 1 && (
-          <div className="flex items-center justify-between px-4 py-3 border-t border-gray-100">
-            <p className="text-xs text-gray-500">
-              Page {pagination.page} of {pagination.totalPages}
-            </p>
-            <div className="flex gap-2">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="btn-secondary text-xs py-1 px-3"
-              >
-                Prev
-              </button>
-              <button
-                onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
-                disabled={page === pagination.totalPages}
-                className="btn-secondary text-xs py-1 px-3"
-              >
-                Next
-              </button>
-            </div>
-          </div>
-        )}
+                        )}
+                        {canEdit && (
+                          <button
+                            onClick={() => {
+                              if (confirm('Delete this employee?')) {
+                                deleteMutation.mutate(emp._id);
+                              }
+                            }}
+                            className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+          </tbody>
+        </table>
       </div>
+
+      {/* Pagination */}
+      {pagination.totalPages > 1 && (
+        <div className="flex items-center justify-between px-4 py-3">
+          <p className="text-xs text-gray-500">
+            Page {pagination.page} of {pagination.totalPages}
+          </p>
+          <div className="flex gap-2">
+            <button
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={page === 1}
+              className="btn-secondary text-xs py-1 px-3"
+            >
+              Prev
+            </button>
+            <button
+              onClick={() => setPage((p) => Math.min(pagination.totalPages, p + 1))}
+              disabled={page === pagination.totalPages}
+              className="btn-secondary text-xs py-1 px-3"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

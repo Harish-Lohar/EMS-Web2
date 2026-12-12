@@ -46,8 +46,11 @@ class SalaryStructure {
   @Prop({ default: 0 }) medicalAllowance: number;
   @Prop({ default: 0 }) specialAllowance: number;
   @Prop({ default: 0 }) pf: number;       // Provident Fund (deduction)
+  @Prop({ default: true }) pfEnabled: boolean;  // Admin toggle for PF
   @Prop({ default: 0 }) esi: number;      // ESI deduction
+  @Prop({ default: true }) esiEnabled: boolean; // Admin toggle for ESI
   @Prop({ default: 0 }) tds: number;      // TDS deduction
+  @Prop({ default: true }) tdsEnabled: boolean; // Admin toggle for TDS
   @Prop({ default: 0 }) grossSalary: number;
   @Prop({ default: 0 }) netSalary: number;
   @Prop({ default: 0 }) ctc: number;      // Cost to company (annual)

@@ -4,7 +4,7 @@ import { DashboardController } from './dashboard.controller';
 import { DashboardService } from './dashboard.service';
 import { Employee, EmployeeSchema } from '../employees/schemas/employee.schema';
 import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.schema';
-import { Leave, LeaveSchema } from '../leave/schemas/leave.schema';
+import { LeaveRequest, LeaveRequestSchema } from '../leave/schemas/leave-request.schema';
 import { Payroll, PayrollSchema } from '../payroll/schemas/payroll.schema';
 
 @Module({
@@ -12,7 +12,7 @@ import { Payroll, PayrollSchema } from '../payroll/schemas/payroll.schema';
     MongooseModule.forFeature([
       { name: Employee.name, schema: EmployeeSchema },
       { name: Attendance.name, schema: AttendanceSchema },
-      { name: Leave.name, schema: LeaveSchema },
+      { name: LeaveRequest.name, schema: LeaveRequestSchema },
       { name: Payroll.name, schema: PayrollSchema },
     ]),
   ],

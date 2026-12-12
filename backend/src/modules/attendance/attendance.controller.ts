@@ -91,7 +91,7 @@ export class AttendanceController {
     @Query('month') month: number,
     @Query('year') year: number,
   ) {
-    return this.attendanceService.getMyAttendance(
+    return this.attendanceService.getAttendanceByEmployeeId(
       employeeId,
       month || new Date().getMonth() + 1,
       year || new Date().getFullYear(),

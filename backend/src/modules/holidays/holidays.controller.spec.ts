@@ -9,6 +9,8 @@ const mockHolidaysService = {
   remove: jest.fn(),
 };
 
+const mockUser = { _id: 'user-id', role: 'admin' };
+
 describe('HolidaysController', () => {
   let controller: HolidaysController;
 
@@ -27,9 +29,9 @@ describe('HolidaysController', () => {
       const dto = { name: 'New Year', date: '2024-01-01', type: 'national' };
       mockHolidaysService.create.mockResolvedValue({ message: 'Holiday created', data: dto });
 
-      const result = await controller.create(dto as any);
+      const result = await controller.create(dto as any, mockUser);
 
-      expect(mockHolidaysService.create).toHaveBeenCalledWith(dto);
+      expect(mockHolidaysService.create).toHaveBeenCalledWith(dto, mockUser._id);
       expect(result.message).toBe('Holiday created');
     });
   });
@@ -49,9 +51,9 @@ describe('HolidaysController', () => {
       const dto = { name: 'Updated Name' };
       mockHolidaysService.update.mockResolvedValue({ message: 'Holiday updated' });
 
-      const result = await controller.update('holiday-id', dto as any);
+      const result = await controller.update('holiday-id', dto as any, mockUser);
 
-      expect(mockHolidaysService.update).toHaveBeenCalledWith('holiday-id', dto);
+      expect(mockHolidaysService.update).toHaveBeenCalledWith('holiday-id', dto, mockUser._id);
       expect(result.message).toBe('Holiday updated');
     });
   });
@@ -60,9 +62,9 @@ describe('HolidaysController', () => {
     it('should delete a holiday', async () => {
       mockHolidaysService.remove.mockResolvedValue({ message: 'Holiday deleted' });
 
-      const result = await controller.delete('holiday-id');
+      const result = await controller.delete('holiday-id', mockUser);
 
-      expect(mockHolidaysService.remove).toHaveBeenCalledWith('holiday-id');
+      expect(mockHolidaysService.remove).toHaveBeenCalledWith('holiday-id', mockUser._id);
       expect(result.message).toBe('Holiday deleted');
     });
   });

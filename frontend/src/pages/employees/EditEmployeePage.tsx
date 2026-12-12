@@ -31,7 +31,7 @@ export default function EditEmployeePage() {
     ? [...new Set([...DEFAULT_DEPARTMENTS, ...deptData.data.data])].sort()
     : DEFAULT_DEPARTMENTS;
 
-  const { register, handleSubmit, reset, formState: { errors, isSubmitting } } = useForm();
+  const { register, handleSubmit, reset, watch, formState: { errors, isSubmitting } } = useForm();
 
   const emp = data?.data?.data;
 
@@ -54,6 +54,12 @@ export default function EditEmployeePage() {
       'salaryStructure.hra': emp.salaryStructure?.hra,
       'salaryStructure.specialAllowance': emp.salaryStructure?.specialAllowance,
       'salaryStructure.ctc': emp.salaryStructure?.ctc,
+      'salaryStructure.pf': emp.salaryStructure?.pf || 0,
+      'salaryStructure.pfEnabled': emp.salaryStructure?.pfEnabled !== false,
+      'salaryStructure.esi': emp.salaryStructure?.esi || 0,
+      'salaryStructure.esiEnabled': emp.salaryStructure?.esiEnabled !== false,
+      'salaryStructure.tds': emp.salaryStructure?.tds || 0,
+      'salaryStructure.tdsEnabled': emp.salaryStructure?.tdsEnabled !== false,
       'address.street': emp.address?.street,
       'address.city': emp.address?.city,
       'address.state': emp.address?.state,
@@ -191,6 +197,46 @@ export default function EditEmployeePage() {
             <div>
               <label className="label">CTC Annual (₹)</label>
               <input type="number" className="input" {...register('salaryStructure.ctc')} />
+            </div>
+          </div>
+
+          {/* Deductions */}
+          <div className="border-t border-gray-100 pt-4">
+            <p className="text-sm font-medium text-gray-700 mb-3">Deductions</p>
+            <div className="grid grid-cols-3 gap-4">
+              {/* PF */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm text-gray-600">PF (₹)</label>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" {...register('salaryStructure.pfEnabled')} />
+                    <div className="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-500" />
+                  </label>
+                </div>
+                <input type="number" className="input text-sm" {...register('salaryStructure.pf')} disabled={!watch('salaryStructure.pfEnabled')} />
+              </div>
+              {/* ESI */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm text-gray-600">ESI (₹)</label>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" {...register('salaryStructure.esiEnabled')} />
+                    <div className="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-500" />
+                  </label>
+                </div>
+                <input type="number" className="input text-sm" {...register('salaryStructure.esi')} disabled={!watch('salaryStructure.esiEnabled')} />
+              </div>
+              {/* TDS */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <label className="text-sm text-gray-600">TDS (₹)</label>
+                  <label className="relative inline-flex items-center cursor-pointer">
+                    <input type="checkbox" className="sr-only peer" {...register('salaryStructure.tdsEnabled')} />
+                    <div className="w-9 h-5 bg-gray-200 peer-focus:ring-2 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary-500" />
+                  </label>
+                </div>
+                <input type="number" className="input text-sm" {...register('salaryStructure.tds')} disabled={!watch('salaryStructure.tdsEnabled')} />
+              </div>
             </div>
           </div>
         </div>

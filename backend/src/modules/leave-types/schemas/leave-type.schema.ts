@@ -21,6 +21,21 @@ export class LeaveType {
   @Prop({ default: 0 })
   carryForwardLimit: number;
 
+  @Prop({ default: 0, comment: 'Months after which carried forward balance expires (0 = no expiry)' })
+  carryForwardExpiryMonths: number;
+
+  @Prop({ default: 'yearly', enum: ['yearly', 'monthly'], comment: 'yearly = lump sum at year start, monthly = accrue per month' })
+  accrualType: string;
+
+  @Prop({ default: 0, comment: 'Days credited per month (only for monthly accrual)' })
+  monthlyAccrualDays: number;
+
+  @Prop({ default: 0, comment: 'Days after which doctor certificate is required (0 = never)' })
+  requiresDoctorCertificateAfter: number;
+
+  @Prop({ default: false, comment: 'If true and balance=0, applying converts to LOP automatically' })
+  convertToLOPWhenEmpty: boolean;
+
   @Prop({ default: true })
   isPaid: boolean;
 

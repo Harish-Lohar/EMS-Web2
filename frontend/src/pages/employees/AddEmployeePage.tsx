@@ -259,6 +259,25 @@ export default function AddEmployeePage() {
               <input type="number" className="input" {...register('salaryStructure.ctc')} />
             </div>
           </div>
+
+          {/* Deductions */}
+          <div className="border-t border-gray-100 pt-4">
+            <p className="text-sm font-medium text-gray-700 mb-3">Deductions (optional)</p>
+            <div className="grid grid-cols-3 gap-4">
+              <div className="space-y-2">
+                <label className="text-sm text-gray-600">PF (₹)</label>
+                <input type="number" className="input text-sm" {...register('salaryStructure.pf')} defaultValue={0} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-gray-600">ESI (₹)</label>
+                <input type="number" className="input text-sm" {...register('salaryStructure.esi')} defaultValue={0} />
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm text-gray-600">TDS (₹)</label>
+                <input type="number" className="input text-sm" {...register('salaryStructure.tds')} defaultValue={0} />
+              </div>
+            </div>
+          </div>
         </div>
 
         <div className="flex gap-3">

@@ -45,14 +45,14 @@ export class LeaveTypesController {
   @Put(':id')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Update leave type' })
-  async update(@Param('id') id: string, @Body() dto: CreateLeaveTypeDto) {
-    return this.leaveTypesService.update(id, dto);
+  async update(@Param('id') id: string, @Body() dto: CreateLeaveTypeDto, @CurrentUser() user: any) {
+    return this.leaveTypesService.update(id, dto, user._id);
   }
 
   @Delete(':id')
   @Roles(Role.ADMIN)
   @ApiOperation({ summary: 'Delete leave type' })
-  async delete(@Param('id') id: string) {
-    return this.leaveTypesService.remove(id);
+  async delete(@Param('id') id: string, @CurrentUser() user: any) {
+    return this.leaveTypesService.remove(id, user._id);
   }
 }

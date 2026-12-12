@@ -24,7 +24,7 @@ export class LeaveRequest {
   @Prop({ default: false })
   halfDay: boolean;
 
-  @Prop({ enum: ['FIRST_HALF', 'SECOND_HALF'], default: null })
+  @Prop({ enum: ['FIRST_HALF', 'SECOND_HALF', null], default: null })
   halfDayType: string;
 
   @Prop({ required: true, trim: true, minlength: 10 })
@@ -69,6 +69,9 @@ export class LeaveRequest {
 
   @Prop({ default: false })
   isCancellationApprovedByManager: boolean;
+
+  @Prop({ default: true, comment: 'True if paid from balance, false if LOP' })
+  isPaid: boolean;
 
   @Prop({ type: Types.ObjectId, ref: 'User', default: null })
   createdBy: Types.ObjectId;

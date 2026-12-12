@@ -107,19 +107,42 @@ export class ExitService {
   }
 
   async completeExit(exitId: string) {
-    const exit = await this.exitModel.findByIdAndUpdate(
-      exitId,
-      { status: ExitStatus.COMPLETED },
-      { new: true },
-    ).populate('employeeId');
+    const exit = await this.exitModel.findById(exitId).populate('employeeId');
     if (!exit) throw new NotFoundException('Exit not found');
 
-    await this.employeeModel.findByIdAndUpdate(exit.employeeId, {
-      status: EmploymentStatus.TERMINATED,
+    const employeeId = (exit.employeeId as any)._id || exit.employeeId;
+    const exitStatus = exit.exitType === ExitType.RESIGNATION
+      ? EmploymentStatus.RESIGNED
+      : exit.exitType === ExitType.TERMINATION
+        ? EmploymentStatus.TERMINATED
+        : EmploymentStatus.TERMINATED;
+
+    await this.employeeModel.findByIdAndUpdate(employeeId, {
+      status: exitStatus,
       dateOfLeaving: (exit as any).lastWorkingDate,
     });
 
+    exit.status = ExitStatus.COMPLETED;
+    await exit.save();
+
     return { message: 'Exit completed', data: exit };
+  }
+
+  async withdrawExit(exitId: string) {
+    const exit = await this.exitModel.findById(exitId).populate('employeeId');
+    if (!exit) throw new NotFoundException('Exit not found');
+
+    if (exit.status === ExitStatus.COMPLETED) {
+      throw new BadRequestException('Cannot withdraw a completed exit');
+    }
+
+    const employeeId = (exit.employeeId as any)._id || exit.employeeId;
+    await this.employeeModel.findByIdAndUpdate(employeeId, { status: 'active' });
+
+    exit.status = ExitStatus.WITHDRAWN;
+    await exit.save();
+
+    return { message: 'Exit withdrawn and employee restored to active', data: exit };
   }
 
   async generateExperienceLetter(exitId: string): Promise<Buffer> {

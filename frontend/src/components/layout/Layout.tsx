@@ -1,12 +1,17 @@
-import { NavLink, Outlet } from 'react-router-dom';
-import { useState } from 'react';
+import { NavLink, Outlet, useNavigate } from 'react-router-dom';
+import { useState, useRef, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   LayoutDashboard, Users, Clock, Calendar, CreditCard,
-  FileText, LogOut as ExitIcon, Settings, ChevronLeft, Menu, Bell, LogOut,
+  FileText, LogOut as ExitIcon, Settings, ChevronLeft, Menu, Bell, LogOut, PartyPopper, CheckCheck,
 } from 'lucide-react';
 import { useAuthStore } from '../../store/authStore';
-import { authService } from '../../services';
+import { authService, notificationService } from '../../services';
 import toast from 'react-hot-toast';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+
+dayjs.extend(relativeTime);
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard', roles: ['admin', 'hr', 'manager', 'employee', 'trainee', 'intern'] },
@@ -16,11 +21,72 @@ const navItems = [
   { to: '/payroll', icon: CreditCard, label: 'Payroll', roles: ['admin', 'hr', 'employee', 'trainee', 'intern'] },
   { to: '/documents', icon: FileText, label: 'Documents', roles: ['admin', 'hr', 'employee', 'trainee', 'intern'] },
   { to: '/exit', icon: ExitIcon, label: 'Exit Mgmt', roles: ['admin', 'hr'] },
+  { to: '/holidays', icon: PartyPopper, label: 'Holidays', roles: ['admin', 'hr', 'manager', 'employee', 'trainee', 'intern'] },
 ];
+
+const typeIcons: Record<string, string> = {
+  HOLIDAY_ADDED: '🎉',
+  HOLIDAY_UPDATED: '📝',
+  HOLIDAY_REMOVED: '🗑️',
+  LEAVE_TYPE_ADDED: '📋',
+  LEAVE_TYPE_UPDATED: '📋',
+  LEAVE_TYPE_REMOVED: '📋',
+  LEAVE_APPLIED: '📅',
+  LEAVE_APPROVED: '✅',
+  LEAVE_REJECTED: '❌',
+  LEAVE_CANCELLED: '🚫',
+  GENERAL: '🔔',
+};
 
 export default function Layout() {
   const [collapsed, setCollapsed] = useState(false);
+  const [showDropdown, setShowDropdown] = useState(false);
   const { user, logout } = useAuthStore();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  const { data: unreadData } = useQuery({
+    queryKey: ['notifications-unread'],
+    queryFn: () => notificationService.getUnreadCount(),
+    refetchInterval: 30000,
+  });
+
+  const { data: recentNotifs } = useQuery({
+    queryKey: ['notifications-recent'],
+    queryFn: () => notificationService.getAll(1, 8),
+    enabled: showDropdown,
+  });
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: string) => notificationService.markRead(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications-unread'] });
+      qc.invalidateQueries({ queryKey: ['notifications-recent'] });
+    },
+  });
+
+  const markAllReadMutation = useMutation({
+    mutationFn: () => notificationService.markAllRead(),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['notifications-unread'] });
+      qc.invalidateQueries({ queryKey: ['notifications-recent'] });
+      toast.success('All notifications marked as read');
+    },
+  });
+
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const unreadCount = unreadData?.data?.data?.unreadCount || 0;
+  const notifications = recentNotifs?.data?.data?.notifications || [];
 
   const handleLogout = async () => {
     try {
@@ -116,9 +182,80 @@ export default function Layout() {
         <header className="bg-white border-b border-gray-200 px-6 py-3 flex items-center justify-between">
           <div />
           <div className="flex items-center gap-3">
-            <button className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg">
-              <Bell size={18} />
-            </button>
+            {/* Notification bell */}
+            <div className="relative" ref={dropdownRef}>
+              <button
+                onClick={() => setShowDropdown(!showDropdown)}
+                className="relative p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
+              >
+                <Bell size={18} />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] flex items-center justify-center bg-red-500 text-white text-[10px] font-bold rounded-full px-1">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              {/* Dropdown */}
+              {showDropdown && (
+                <div className="absolute right-0 top-full mt-2 w-80 bg-white rounded-xl shadow-2xl border border-gray-100 z-50 overflow-hidden">
+                  <div className="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <h4 className="font-semibold text-gray-900 text-sm">Notifications</h4>
+                    {unreadCount > 0 && (
+                      <button
+                        onClick={() => markAllReadMutation.mutate()}
+                        className="text-xs text-primary-600 hover:text-primary-800 flex items-center gap-1"
+                      >
+                        <CheckCheck size={13} /> Mark all read
+                      </button>
+                    )}
+                  </div>
+                  <div className="max-h-80 overflow-y-auto">
+                    {notifications.length === 0 ? (
+                      <p className="text-center text-gray-400 text-sm py-8">No notifications</p>
+                    ) : (
+                      notifications.map((n: any) => (
+                        <button
+                          key={n._id}
+                          onClick={() => {
+                            markReadMutation.mutate(n._id);
+                            setShowDropdown(false);
+                            if (n.link) navigate(n.link);
+                          }}
+                          className={`w-full text-left px-4 py-3 flex items-start gap-3 hover:bg-gray-50 transition-colors border-b border-gray-50 ${
+                            !n.isRead ? 'bg-primary-50/30' : ''
+                          }`}
+                        >
+                          <span className="text-lg mt-0.5">{typeIcons[n.type] || '🔔'}</span>
+                          <div className="flex-1 min-w-0">
+                            <p className={`text-sm ${!n.isRead ? 'font-semibold text-gray-900' : 'text-gray-700'}`}>
+                              {n.title}
+                            </p>
+                            <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">{n.message}</p>
+                            <p className="text-[10px] text-gray-400 mt-1">{dayjs(n.createdAt).fromNow()}</p>
+                          </div>
+                          {!n.isRead && (
+                            <div className="w-2 h-2 bg-primary-500 rounded-full mt-2 flex-shrink-0" />
+                          )}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                  <div className="border-t border-gray-100 px-4 py-2.5">
+                    <button
+                      onClick={() => {
+                        setShowDropdown(false);
+                        navigate('/notifications');
+                      }}
+                      className="w-full text-center text-xs text-primary-600 hover:text-primary-800 font-medium"
+                    >
+                      View all notifications →
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <NavLink to="/profile" className="flex items-center gap-2 text-sm text-gray-600 hover:text-primary-600">
               <Settings size={18} />
               <span className="hidden md:inline">Settings</span>

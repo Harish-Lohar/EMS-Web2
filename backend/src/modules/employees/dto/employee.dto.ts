@@ -1,6 +1,6 @@
 import {
   IsString, IsEmail, IsOptional, IsEnum, IsDateString,
-  IsNumber, Min, ValidateNested, IsObject, MinLength,
+  IsNumber, Min, ValidateNested, IsObject, MinLength, IsBoolean,
 } from 'class-validator';
 import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional, PartialType } from '@nestjs/swagger';
@@ -35,8 +35,11 @@ export class SalaryStructureDto {
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) medicalAllowance?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) specialAllowance?: number;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) pf?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() pfEnabled?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) esi?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() esiEnabled?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) tds?: number;
+  @ApiPropertyOptional() @IsOptional() @IsBoolean() tdsEnabled?: boolean;
   @ApiPropertyOptional() @IsOptional() @IsNumber() @Min(0) ctc?: number;
 }
 

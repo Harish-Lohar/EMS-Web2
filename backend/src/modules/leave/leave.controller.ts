@@ -50,16 +50,16 @@ export class LeaveController {
 
   @Get('balance')
   @ApiOperation({ summary: 'Get my leave balance' })
-  async balance(@CurrentUser() user: any, @Query('year') year?: number) {
-    return this.leaveService.getLeaveBalance(user._id, year);
+  async balance(@CurrentUser() user: any, @Query('year') year?: string) {
+    const parsedYear = year ? parseInt(year, 10) : undefined;
+    return this.leaveService.getLeaveBalance(user._id, isNaN(parsedYear!) ? new Date().getFullYear() : parsedYear);
   }
 
   @Get('pending')
   @Roles(Role.ADMIN, Role.HR, Role.MANAGER)
   @ApiOperation({ summary: 'Get pending leave requests' })
-  async pending(@CurrentUser() user?: any) {
-    const managerId = user?.role === 'manager' ? user._id : undefined;
-    return this.leaveService.getPendingLeaves(managerId);
+  async pending(@CurrentUser() user: any) {
+    return this.leaveService.getPendingLeaves(user._id, user.role);
   }
 
   @Get('all')

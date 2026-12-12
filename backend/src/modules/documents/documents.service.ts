@@ -98,16 +98,16 @@ export class DocumentsService {
     return { message: 'Documents fetched', data: documents };
   }
 
-  async getSignedDownloadUrl(documentId: string, requestingUserId: string, requestingUserRole: string) {
+  async getSignedDownloadUrl(documentId: string, requestingUserId: string, requestingUserRole: string, requestingUserEmployeeId?: string) {
     const document = await this.documentModel.findById(documentId);
     if (!document) throw new NotFoundException('Document not found');
 
-    // Check access: admin/hr can see all, employee can see own
-    if (
-      requestingUserRole !== 'admin' &&
-      requestingUserRole !== 'hr' &&
-      document.uploadedBy.toString() !== requestingUserId
-    ) {
+    // Check access: admin/hr can see all, employee can see own documents
+    const isOwner = requestingUserEmployeeId
+      ? document.employeeId.toString() === requestingUserEmployeeId
+      : false;
+
+    if (requestingUserRole !== 'admin' && requestingUserRole !== 'hr' && !isOwner) {
       throw new ForbiddenException('Access denied');
     }
 

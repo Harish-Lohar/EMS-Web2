@@ -6,6 +6,8 @@ import * as dayjs from 'dayjs';
 import { Attendance, AttendanceDocument, AttendanceStatus } from './schemas/attendance.schema';
 import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
 import { Holiday, HolidayDocument } from '../holidays/schemas/holiday.schema';
+import { LeaveType, LeaveTypeDocument } from '../leave-types/schemas/leave-type.schema';
+import { LeaveBalance, LeaveBalanceDocument } from '../leave-balance/schemas/leave-balance.schema';
 
 @Injectable()
 export class AttendanceService {
@@ -13,12 +15,15 @@ export class AttendanceService {
     @InjectModel(Attendance.name) private attendanceModel: Model<AttendanceDocument>,
     @InjectModel(Employee.name) private employeeModel: Model<EmployeeDocument>,
     @InjectModel(Holiday.name) private holidayModel: Model<HolidayDocument>,
+    @InjectModel(LeaveType.name) private leaveTypeModel: Model<LeaveTypeDocument>,
+    @InjectModel(LeaveBalance.name) private leaveBalanceModel: Model<LeaveBalanceDocument>,
   ) {}
 
   async checkIn(employeeId: string, location?: string) {
+    const empObjId = new Types.ObjectId(employeeId);
     const today = dayjs().startOf('day').toDate();
     const existing = await this.attendanceModel.findOne({
-      employeeId: new Types.ObjectId(employeeId),
+      employeeId: empObjId,
       date: today,
     });
 
@@ -27,7 +32,7 @@ export class AttendanceService {
     }
 
     const record = await this.attendanceModel.findOneAndUpdate(
-      { employeeId: new Types.ObjectId(employeeId), date: today },
+      { employeeId: empObjId, date: today },
       {
         $set: {
           checkIn: new Date(),
@@ -42,9 +47,10 @@ export class AttendanceService {
   }
 
   async checkOut(employeeId: string, location?: string) {
+    const empObjId = new Types.ObjectId(employeeId);
     const today = dayjs().startOf('day').toDate();
     const record = await this.attendanceModel.findOne({
-      employeeId: new Types.ObjectId(employeeId),
+      employeeId: empObjId,
       date: today,
     });
 
@@ -73,12 +79,16 @@ export class AttendanceService {
   }
 
   async getMyAttendance(employeeId: string, month: number, year: number) {
+    return this.getAttendanceByEmployeeId(employeeId, month, year);
+  }
+
+  async getAttendanceByEmployeeId(employeeId: Types.ObjectId | string, month: number, year: number) {
     const start = new Date(year, month - 1, 1);
     const end = new Date(year, month, 0);
 
     const records = await this.attendanceModel
       .find({
-        employeeId: new Types.ObjectId(employeeId),
+        employeeId: new Types.ObjectId(employeeId.toString()),
         date: { $gte: start, $lte: end },
       })
       .sort({ date: 1 });
@@ -143,16 +153,21 @@ export class AttendanceService {
   @Cron('59 23 * * 1-5') // Weekdays only
   async autoMarkAbsent() {
     const today = dayjs().startOf('day').toDate();
+    const tomorrow = dayjs(today).add(1, 'day').toDate();
 
+    // Skip if today or tomorrow is a holiday (handles midnight boundary)
     const isHoliday = await this.holidayModel.findOne({
-      date: today,
-      isActive: true,
+      $or: [
+        { date: { $gte: today, $lt: tomorrow }, isActive: true },
+        { date: { $gte: tomorrow, $lt: dayjs(tomorrow).add(1, 'day').toDate() }, isActive: true },
+      ],
     });
     if (isHoliday) return;
 
     const activeEmployees = await this.employeeModel.find({ status: 'active' }).select('_id');
     const employeeIds = activeEmployees.map((e) => e._id);
 
+    // Exclude employees who already have any attendance record (checked-in, on_leave, wfh, etc.)
     const checkedIn = await this.attendanceModel.distinct('employeeId', { date: today });
     const absentIds = employeeIds.filter(
       (id) => !checkedIn.some((c) => c.toString() === id.toString()),
@@ -169,6 +184,85 @@ export class AttendanceService {
         { ordered: false },
       );
     }
+  }
+
+  @Cron('0 0 * * *') // Run at midnight every day
+  async autoMarkHolidays() {
+    const today = dayjs().startOf('day').toDate();
+    const tomorrow = dayjs(today).add(1, 'day').toDate();
+
+    const holiday = await this.holidayModel.findOne({
+      date: { $gte: today, $lt: tomorrow },
+      isActive: true,
+    });
+
+    if (!holiday) return;
+
+    const activeEmployees = await this.employeeModel.find({ status: 'active' }).select('_id');
+
+    // Use bulkWrite with upsert to overwrite any ABSENT records with HOLIDAY
+    if (activeEmployees.length > 0) {
+      const ops = activeEmployees.map((emp) => ({
+        updateOne: {
+          filter: { employeeId: emp._id, date: today },
+          update: {
+            $set: { status: AttendanceStatus.HOLIDAY, isManualEntry: false },
+            $setOnInsert: { employeeId: emp._id, date: today },
+          },
+          upsert: true,
+        },
+      }));
+      await this.attendanceModel.bulkWrite(ops, { ordered: false });
+    }
+  }
+
+  async creditCompOffForHolidayWork(employeeId: string, holidayDate: Date): Promise<void> {
+    const year = dayjs(holidayDate).year();
+
+    let compOffType = await this.leaveTypeModel.findOne({ name: 'Compensatory Off' });
+    if (!compOffType) {
+      compOffType = await this.leaveTypeModel.create({
+        name: 'Compensatory Off',
+        description: 'Compensatory off for working on a holiday',
+        maxDaysPerYear: 30,
+        carryForward: false,
+        carryForwardLimit: 0,
+        isPaid: true,
+        allowHalfDay: true,
+        isActive: true,
+        colorCode: '#FF9800',
+      });
+    }
+
+    let balance = await this.leaveBalanceModel.findOne({
+      employeeId: new Types.ObjectId(employeeId),
+      leaveTypeId: compOffType._id,
+      year,
+    });
+
+    if (!balance) {
+      balance = new this.leaveBalanceModel({
+        employeeId: new Types.ObjectId(employeeId),
+        leaveTypeId: compOffType._id,
+        year,
+        totalDays: 0,
+        remainingDays: 0,
+        usedDays: 0,
+        pendingDays: 0,
+        carryForwardDays: 0,
+        lastAccrualMonth: 12,
+        expiryDate: null,
+      });
+    }
+
+    balance.totalDays += 1;
+    balance.remainingDays += 1;
+
+    if (!balance.expiryDate || dayjs(balance.expiryDate).isBefore(dayjs(holidayDate).add(30, 'day'))) {
+      balance.expiryDate = dayjs(holidayDate).add(30, 'day').toDate();
+    }
+
+    await balance.save();
   }
 
   async getMonthlyReport(month: number, year: number) {

@@ -29,6 +29,12 @@ export class LeaveBalance {
   @Prop({ default: 0, min: 0 })
   carryForwardDays: number;
 
+  @Prop({ default: 0, comment: 'Month number (1-12) of last accrual' })
+  lastAccrualMonth: number;
+
+  @Prop({ type: Date, default: null, comment: 'Date when this balance expires (null = no expiry)' })
+  expiryDate: Date;
+
   @Prop({ type: Types.ObjectId, ref: 'User', default: null })
   createdBy: Types.ObjectId;
 }

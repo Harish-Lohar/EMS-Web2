@@ -53,6 +53,7 @@ export class Payroll {
   @Prop({ default: 0 }) presentDays: number;
   @Prop({ default: 0 }) absentDays: number;
   @Prop({ default: 0 }) leaveDays: number;
+  @Prop({ default: 0 }) holidayDays: number;
   @Prop({ default: 0 }) overtimeHours: number;
 
   @Prop({ enum: Object.values(PayrollStatus), default: PayrollStatus.DRAFT })

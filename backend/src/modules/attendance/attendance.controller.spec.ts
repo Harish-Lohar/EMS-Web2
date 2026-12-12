@@ -9,6 +9,7 @@ const mockAttendanceService = {
   getTeamAttendance: jest.fn(),
   manualEntry: jest.fn(),
   getMonthlyReport: jest.fn(),
+  getAttendanceByEmployeeId: jest.fn(),
 };
 
 const mockUser = { _id: 'user-id', employeeId: 'emp-obj-id', role: 'employee' };
@@ -110,11 +111,11 @@ describe('AttendanceController', () => {
 
   describe('getEmployeeAttendance', () => {
     it('should return attendance for a specific employee', async () => {
-      mockAttendanceService.getMyAttendance.mockResolvedValue({ data: {} });
+      mockAttendanceService.getAttendanceByEmployeeId.mockResolvedValue({ data: {} });
 
       await controller.getEmployeeAttendance('emp-id', 2, 2024);
 
-      expect(mockAttendanceService.getMyAttendance).toHaveBeenCalledWith('emp-id', 2, 2024);
+      expect(mockAttendanceService.getAttendanceByEmployeeId).toHaveBeenCalledWith('emp-id', 2, 2024);
     });
   });
 });

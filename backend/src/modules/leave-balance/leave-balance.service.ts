@@ -1,31 +1,48 @@
 import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
+import * as dayjs from 'dayjs';
 import { LeaveBalance, LeaveBalanceDocument } from './schemas/leave-balance.schema';
 import { LeaveType, LeaveTypeDocument } from '../leave-types/schemas/leave-type.schema';
+import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
 
 @Injectable()
 export class LeaveBalanceService {
   constructor(
     @InjectModel(LeaveBalance.name) private balanceModel: Model<LeaveBalanceDocument>,
     @InjectModel(LeaveType.name) private leaveTypeModel: Model<LeaveTypeDocument>,
+    @InjectModel(Employee.name) private employeeModel: Model<EmployeeDocument>,
   ) {}
 
   async getBalance(userId: string, leaveTypeId: string, year: number): Promise<LeaveBalanceDocument | null> {
-    return this.balanceModel
-      .findOne({
-        employeeId: new Types.ObjectId(userId),
-        leaveTypeId: new Types.ObjectId(leaveTypeId),
-        year,
-      })
-      .lean() as any;
+    await this.accrueForEmployee(userId, year);
+
+    const balance = await this.balanceModel.findOne({
+      employeeId: new Types.ObjectId(userId),
+      leaveTypeId: new Types.ObjectId(leaveTypeId),
+      year,
+    }).lean() as any;
+
+    if (balance) {
+      await this.checkAndExpireBalance(balance);
+    }
+
+    return balance;
   }
 
   async getAllBalances(userId: string, year: number) {
-    return this.balanceModel
+    await this.accrueForEmployee(userId, year);
+
+    const balances = await this.balanceModel
       .find({ employeeId: new Types.ObjectId(userId), year })
-      .populate('leaveTypeId', 'name isPaid colorCode description')
+      .populate('leaveTypeId', 'name isPaid colorCode description accrualType')
       .lean();
+
+    for (const b of balances) {
+      await this.checkAndExpireBalance(b);
+    }
+
+    return balances;
   }
 
   async initializeBalances(userId: string, year: number, createdBy?: string) {
@@ -40,15 +57,20 @@ export class LeaveBalanceService {
       });
 
       if (!existing) {
+        const isMonthlyAccrual = lt.accrualType === 'monthly';
+        const startDays = isMonthlyAccrual ? 0 : lt.maxDaysPerYear;
+
         const balance = new this.balanceModel({
           employeeId: new Types.ObjectId(userId),
           leaveTypeId: lt._id,
           year,
-          totalDays: lt.maxDaysPerYear,
-          remainingDays: lt.maxDaysPerYear,
+          totalDays: startDays,
+          remainingDays: startDays,
           usedDays: 0,
           pendingDays: 0,
           carryForwardDays: 0,
+          lastAccrualMonth: isMonthlyAccrual ? 0 : 12,
+          expiryDate: null,
           createdBy: createdBy ? new Types.ObjectId(createdBy) : null,
         });
         results.push(await balance.save());
@@ -58,7 +80,81 @@ export class LeaveBalanceService {
     return results;
   }
 
+  async accrueMonthlyBalance(userId: string, year: number): Promise<void> {
+    const currentMonth = dayjs().month() + 1;
+    const leaveTypes = await this.leaveTypeModel.find({
+      isActive: true,
+      accrualType: 'monthly',
+    }).lean();
+
+    for (const lt of leaveTypes) {
+      const balance = await this.balanceModel.findOne({
+        employeeId: new Types.ObjectId(userId),
+        leaveTypeId: lt._id,
+        year,
+      });
+
+      if (!balance) {
+        await this.initializeBalances(userId, year);
+        return this.accrueMonthlyBalance(userId, year);
+      }
+
+      if (balance.lastAccrualMonth < currentMonth) {
+        const monthsToAccrue = currentMonth - balance.lastAccrualMonth;
+        const daysToAdd = monthsToAccrue * lt.monthlyAccrualDays;
+
+        balance.totalDays += daysToAdd;
+        balance.remainingDays += daysToAdd;
+        balance.lastAccrualMonth = currentMonth;
+        await balance.save();
+      }
+    }
+  }
+
+  async accrueForEmployee(userId: string, year: number): Promise<void> {
+    const currentMonth = dayjs().month() + 1;
+    const leaveTypes = await this.leaveTypeModel.find({
+      isActive: true,
+      accrualType: 'monthly',
+    }).lean();
+
+    for (const lt of leaveTypes) {
+      let balance = await this.balanceModel.findOne({
+        employeeId: new Types.ObjectId(userId),
+        leaveTypeId: lt._id,
+        year,
+      });
+
+      if (!balance) {
+        balance = new this.balanceModel({
+          employeeId: new Types.ObjectId(userId),
+          leaveTypeId: lt._id,
+          year,
+          totalDays: 0,
+          remainingDays: 0,
+          usedDays: 0,
+          pendingDays: 0,
+          carryForwardDays: 0,
+          lastAccrualMonth: 0,
+          expiryDate: null,
+        });
+      }
+
+      if (balance.lastAccrualMonth < currentMonth) {
+        const monthsToAccrue = currentMonth - balance.lastAccrualMonth;
+        const daysToAdd = monthsToAccrue * lt.monthlyAccrualDays;
+
+        balance.totalDays += daysToAdd;
+        balance.remainingDays += daysToAdd;
+        balance.lastAccrualMonth = currentMonth;
+        await balance.save();
+      }
+    }
+  }
+
   async deductDays(userId: string, leaveTypeId: string, days: number, year: number): Promise<void> {
+    await this.accrueForEmployee(userId, year);
+
     const balance = await this.balanceModel.findOne({
       employeeId: new Types.ObjectId(userId),
       leaveTypeId: new Types.ObjectId(leaveTypeId),
@@ -66,9 +162,7 @@ export class LeaveBalanceService {
     });
 
     if (!balance) {
-      // Auto-initialize if doesn't exist
-      await this.initializeBalances(userId, year);
-      return this.deductDays(userId, leaveTypeId, days, year);
+      throw new NotFoundException('Leave balance record not found');
     }
 
     balance.pendingDays += days;
@@ -98,7 +192,6 @@ export class LeaveBalanceService {
 
     if (!balance) return;
 
-    // Try to restore from pending first, then from used
     const fromPending = Math.min(days, balance.pendingDays);
     const fromUsed = days - fromPending;
 
@@ -128,6 +221,19 @@ export class LeaveBalanceService {
     await balance.save();
   }
 
+  async checkAndExpireBalance(balance: LeaveBalanceDocument): Promise<void> {
+    if (balance.expiryDate && dayjs(balance.expiryDate).isBefore(dayjs(), 'day')) {
+      const expired = balance.remainingDays;
+      if (expired > 0) {
+        await this.balanceModel.findByIdAndUpdate(balance._id, {
+          $set: { remainingDays: 0, carryForwardDays: 0 },
+        });
+        balance.remainingDays = 0;
+        balance.carryForwardDays = 0;
+      }
+    }
+  }
+
   async yearlyReset(): Promise<void> {
     const currentYear = new Date().getFullYear();
     const previousYear = currentYear - 1;
@@ -145,8 +251,14 @@ export class LeaveBalanceService {
       if (!leaveType) continue;
 
       let carryForward = 0;
+      let expiryDate = null;
+
       if (leaveType.carryForward && balance.remainingDays > 0) {
         carryForward = Math.min(balance.remainingDays, leaveType.carryForwardLimit);
+
+        if (leaveType.carryForwardExpiryMonths > 0) {
+          expiryDate = dayjs().add(leaveType.carryForwardExpiryMonths, 'month').toDate();
+        }
       }
 
       const existing = await this.balanceModel.findOne({
@@ -156,30 +268,38 @@ export class LeaveBalanceService {
       });
 
       if (!existing) {
+        const isMonthlyAccrual = leaveType.accrualType === 'monthly';
+        const newBalanceDays = isMonthlyAccrual ? carryForward : leaveType.maxDaysPerYear + carryForward;
+
         await this.balanceModel.create({
           employeeId: balance.employeeId,
           leaveTypeId: balance.leaveTypeId,
           year: currentYear,
-          totalDays: leaveType.maxDaysPerYear + carryForward,
-          remainingDays: leaveType.maxDaysPerYear + carryForward,
+          totalDays: newBalanceDays,
+          remainingDays: newBalanceDays,
           usedDays: 0,
           pendingDays: 0,
           carryForwardDays: carryForward,
+          lastAccrualMonth: isMonthlyAccrual ? 0 : 12,
+          expiryDate,
         });
       }
     }
   }
 
   async getTeamBalances(managerUserId: string, year: number) {
-    const teamMembers = await this.balanceModel.db
-      .model('User')
-      .find({ managerId: new Types.ObjectId(managerUserId), isActive: true })
+    const managerEmployee = await this.employeeModel.findOne({ userId: new Types.ObjectId(managerUserId) }).lean();
+    if (!managerEmployee) return [];
+
+    const teamEmployees = await this.employeeModel
+      .find({ reportingManager: managerEmployee._id })
+      .select('userId')
       .lean();
 
-    const teamIds = teamMembers.map((m: any) => m._id);
+    const teamUserIds = teamEmployees.map((e: any) => e.userId).filter(Boolean);
 
     return this.balanceModel
-      .find({ employeeId: { $in: teamIds }, year })
+      .find({ employeeId: { $in: teamUserIds }, year })
       .populate('employeeId', 'firstName lastName email department')
       .populate('leaveTypeId', 'name colorCode')
       .lean();

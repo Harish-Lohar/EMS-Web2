@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { exitService } from '../../services';
 import { useAuthStore } from '../../store/authStore';
 import toast from 'react-hot-toast';
-import { FileText, CheckCircle, AlertTriangle } from 'lucide-react';
+import { FileText, CheckCircle, AlertTriangle, ClipboardList, IndianRupee } from 'lucide-react';
 import dayjs from 'dayjs';
 
 const statusColors: Record<string, string> = {
@@ -42,6 +42,28 @@ export default function ExitPage() {
     mutationFn: (id: string) => exitService.complete(id),
     onSuccess: () => { toast.success('Exit completed'); qc.invalidateQueries({ queryKey: ['exits'] }); },
   });
+
+  const clearanceM = useMutation({
+    mutationFn: ({ id, field, value }: { id: string; field: string; value: boolean }) =>
+      exitService.updateClearance(id, field, value),
+    onSuccess: () => { toast.success('Clearance updated'); qc.invalidateQueries({ queryKey: ['exits'] }); },
+  });
+
+  const settlementM = useMutation({
+    mutationFn: ({ id, data }: { id: string; data: any }) => exitService.settlement(id, data),
+    onSuccess: () => { toast.success('Settlement recorded'); qc.invalidateQueries({ queryKey: ['exits'] }); },
+  });
+
+  const [showSettlement, setShowSettlement] = useState<any>(null);
+
+  const clearanceFields = [
+    { key: 'assets_returned', label: 'Assets Returned (laptop, ID card, etc.)' },
+    { key: 'knowledge_transfer', label: 'Knowledge Transfer Completed' },
+    { key: 'no_pending_dues', label: 'No Pending Dues' },
+    { key: 'exitInterview', label: 'Exit Interview Done' },
+    { key: 'email_access_revoked', label: 'Email & System Access Revoked' },
+    { key: 'relieving_letter_issued', label: 'Relieving Letter Issued' },
+  ];
 
   const downloadLetter = async (id: string) => {
     try {
@@ -127,9 +149,124 @@ export default function ExitPage() {
                 )}
               </div>
             </div>
+
+            {/* Clearance Checklist */}
+            {(exit.status === 'clearance_pending' || exit.status === 'settlement_pending' || exit.status === 'completed') && exit.clearance && (
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <div className="flex items-center gap-2 mb-3">
+                  <ClipboardList size={16} className="text-gray-500" />
+                  <h4 className="text-sm font-semibold text-gray-700">Clearance Checklist</h4>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                  {clearanceFields.map(({ key, label }) => (
+                    <label key={key} className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={!!exit.clearance[key]}
+                        onChange={(e) => clearanceM.mutate({ id: exit._id, field: key, value: e.target.checked })}
+                        disabled={exit.status === 'completed'}
+                        className="w-4 h-4 rounded border-gray-300"
+                      />
+                      <span className={`text-sm ${exit.clearance[key] ? 'text-green-700 line-through' : 'text-gray-700'}`}>
+                        {label}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Settlement Section */}
+            {(exit.status === 'settlement_pending' || exit.status === 'completed') && (
+              <div className="mt-4 pt-4 border-t border-gray-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <IndianRupee size={16} className="text-gray-500" />
+                    <h4 className="text-sm font-semibold text-gray-700">Final Settlement</h4>
+                  </div>
+                  {exit.status === 'settlement_pending' && !exit.settlement?.processedAt && (
+                    <button onClick={() => setShowSettlement(exit)} className="text-xs text-primary-600 hover:underline font-medium">
+                      Record Settlement
+                    </button>
+                  )}
+                </div>
+                {exit.settlement?.processedAt ? (
+                  <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                    <div>
+                      <p className="text-xs text-gray-500">Pending Salary</p>
+                      <p className="font-medium text-gray-900">₹{(exit.settlement.pendingSalary || 0).toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Leave Encashment</p>
+                      <p className="font-medium text-green-600">₹{(exit.settlement.leaveEncashment || 0).toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Gratuity</p>
+                      <p className="font-medium text-green-600">₹{(exit.settlement.gratuity || 0).toLocaleString()}</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Deductions</p>
+                      <p className="font-medium text-red-600">₹{(exit.settlement.deductions || 0).toLocaleString()}</p>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-gray-400">Settlement not yet processed</p>
+                )}
+              </div>
+            )}
           </div>
         ))}
       </div>
+      {/* Settlement Modal */}
+      {showSettlement && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6">
+            <h3 className="font-semibold text-gray-900 mb-4">
+              Final Settlement — {showSettlement.employeeId?.firstName} {showSettlement.employeeId?.lastName}
+            </h3>
+            <form onSubmit={(e) => {
+              e.preventDefault();
+              const fd = new FormData(e.target as HTMLFormElement);
+              settlementM.mutate({
+                id: showSettlement._id,
+                data: {
+                  pendingSalary: Number(fd.get('pendingSalary') || 0),
+                  leaveEncashment: Number(fd.get('leaveEncashment') || 0),
+                  gratuity: Number(fd.get('gratuity') || 0),
+                  deductions: Number(fd.get('deductions') || 0),
+                },
+              });
+            }} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Pending Salary (₹)</label>
+                  <input name="pendingSalary" type="number" min="0" defaultValue={0} className="input" />
+                </div>
+                <div>
+                  <label className="label">Leave Encashment (₹)</label>
+                  <input name="leaveEncashment" type="number" min="0" defaultValue={0} className="input" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Gratuity (₹)</label>
+                  <input name="gratuity" type="number" min="0" defaultValue={0} className="input" />
+                </div>
+                <div>
+                  <label className="label">Deductions (₹)</label>
+                  <input name="deductions" type="number" min="0" defaultValue={0} className="input" />
+                </div>
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button type="button" onClick={() => setShowSettlement(null)} className="btn-secondary flex-1">Cancel</button>
+                <button type="submit" disabled={settlementM.isPending} className="btn-primary flex-1">
+                  {settlementM.isPending ? 'Saving...' : 'Save Settlement'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

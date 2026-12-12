@@ -20,6 +20,8 @@ import LeavePage from './pages/leave/LeavePage';
 import PayrollPage from './pages/payroll/PayrollPage';
 import DocumentsPage from './pages/documents/DocumentsPage';
 import ExitPage from './pages/exit/ExitPage';
+import HolidaysPage from './pages/holidays/HolidaysPage';
+import NotificationsPage from './pages/notifications/NotificationsPage';
 import ProfilePage from './pages/ProfilePage';
 
 export default function App() {
@@ -41,6 +43,8 @@ export default function App() {
             <Route path="/" element={<DashboardPage />} />
             <Route path="/attendance" element={<AttendancePage />} />
             <Route path="/leave" element={<LeavePage />} />
+            <Route path="/holidays" element={<HolidaysPage />} />
+            <Route path="/notifications" element={<NotificationsPage />} />
             <Route path="/profile" element={<ProfilePage />} />
 
             {/* Admin, HR, Manager */}

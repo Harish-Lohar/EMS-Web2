@@ -5,6 +5,8 @@ import { AttendanceService } from './attendance.service';
 import { Attendance, AttendanceStatus } from './schemas/attendance.schema';
 import { Employee } from '../employees/schemas/employee.schema';
 import { Holiday } from '../holidays/schemas/holiday.schema';
+import { LeaveType } from '../leave-types/schemas/leave-type.schema';
+import { LeaveBalance } from '../leave-balance/schemas/leave-balance.schema';
 import { Types } from 'mongoose';
 
 const mockAttendanceModel = {
@@ -25,6 +27,14 @@ const mockHolidayModel = {
   find: jest.fn(),
 };
 
+const mockLeaveTypeModel = {
+  find: jest.fn(),
+};
+
+const mockLeaveBalanceModel = {
+  find: jest.fn(),
+};
+
 const employeeObjectId = new Types.ObjectId();
 
 describe('AttendanceService', () => {
@@ -37,6 +47,8 @@ describe('AttendanceService', () => {
         { provide: getModelToken(Attendance.name), useValue: mockAttendanceModel },
         { provide: getModelToken(Employee.name), useValue: mockEmployeeModel },
         { provide: getModelToken(Holiday.name), useValue: mockHolidayModel },
+        { provide: getModelToken(LeaveType.name), useValue: mockLeaveTypeModel },
+        { provide: getModelToken(LeaveBalance.name), useValue: mockLeaveBalanceModel },
       ],
     }).compile();
 

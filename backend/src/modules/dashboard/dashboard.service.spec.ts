@@ -3,7 +3,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import { DashboardService } from './dashboard.service';
 import { Employee } from '../employees/schemas/employee.schema';
 import { Attendance } from '../attendance/schemas/attendance.schema';
-import { Leave, LeaveStatus } from '../leave/schemas/leave.schema';
+import { LeaveRequest } from '../leave/schemas/leave-request.schema';
 import { Payroll } from '../payroll/schemas/payroll.schema';
 
 const mockEmployeeModel = {
@@ -35,7 +35,7 @@ describe('DashboardService', () => {
         DashboardService,
         { provide: getModelToken(Employee.name), useValue: mockEmployeeModel },
         { provide: getModelToken(Attendance.name), useValue: mockAttendanceModel },
-        { provide: getModelToken(Leave.name), useValue: mockLeaveModel },
+        { provide: getModelToken(LeaveRequest.name), useValue: mockLeaveModel },
         { provide: getModelToken(Payroll.name), useValue: mockPayrollModel },
       ],
     }).compile();

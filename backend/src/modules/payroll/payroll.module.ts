@@ -7,6 +7,8 @@ import { PayrollProcessor } from './payroll.processor';
 import { Payroll, PayrollSchema } from './schemas/payroll.schema';
 import { Employee, EmployeeSchema } from '../employees/schemas/employee.schema';
 import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.schema';
+import { Holiday, HolidaySchema } from '../holidays/schemas/holiday.schema';
+import { SettingsModule } from '../settings/settings.module';
 
 @Module({
   imports: [
@@ -14,8 +16,10 @@ import { Attendance, AttendanceSchema } from '../attendance/schemas/attendance.s
       { name: Payroll.name, schema: PayrollSchema },
       { name: Employee.name, schema: EmployeeSchema },
       { name: Attendance.name, schema: AttendanceSchema },
+      { name: Holiday.name, schema: HolidaySchema },
     ]),
     BullModule.registerQueue({ name: 'payroll' }),
+    SettingsModule,
   ],
   controllers: [PayrollController],
   providers: [PayrollService, PayrollProcessor],

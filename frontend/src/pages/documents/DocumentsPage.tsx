@@ -31,6 +31,14 @@ export default function DocumentsPage() {
     },
   });
 
+  const verifyMutation = useMutation({
+    mutationFn: (id: string) => documentService.verify(id),
+    onSuccess: () => {
+      toast.success('Document verified');
+      qc.invalidateQueries({ queryKey: ['my-docs'] });
+    },
+  });
+
   const handleUpload = async () => {
     const file = fileRef.current?.files?.[0];
     if (!file) return toast.error('Please select a file');
@@ -153,6 +161,16 @@ export default function DocumentsPage() {
                     <span className="badge-green gap-1">
                       <CheckCircle size={12} /> Verified
                     </span>
+                  )}
+                  {!doc.isVerified && isAdminOrHR && (
+                    <button
+                      onClick={() => verifyMutation.mutate(doc._id)}
+                      disabled={verifyMutation.isPending}
+                      className="text-xs text-green-600 hover:text-green-800 font-medium"
+                      title="Verify document"
+                    >
+                      Verify
+                    </button>
                   )}
                   <button
                     onClick={() => handleDownload(doc)}

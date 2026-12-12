@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
-import { employeeService, attendanceService, leaveService } from '../../services';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { employeeService, attendanceService, leaveService, documentService } from '../../services';
 import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Mail, Phone, MapPin, Building, Calendar, CreditCard, Pencil, Clock, FileText } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, MapPin, Building, Calendar, CreditCard, Pencil, Clock, FileText, Download, Trash2, CheckCircle } from 'lucide-react';
 import dayjs from 'dayjs';
 import { useAuthStore } from '../../store/authStore';
+import toast from 'react-hot-toast';
 
 const statusColors: Record<string, string> = {
   present: 'badge-green', absent: 'badge-red', half_day: 'badge-yellow',
@@ -20,7 +21,7 @@ export default function EmployeeDetailPage() {
   const canEdit = user?.role === 'admin' || user?.role === 'hr';
   const canViewReports = user?.role === 'admin' || user?.role === 'hr' || user?.role === 'manager';
 
-  const [activeTab, setActiveTab] = useState<'info' | 'attendance' | 'leaves'>('info');
+  const [activeTab, setActiveTab] = useState<'info' | 'attendance' | 'leaves' | 'documents'>('info');
   const [attMonth, setAttMonth] = useState(new Date().getMonth() + 1);
   const [attYear, setAttYear] = useState(new Date().getFullYear());
   const [leaveYear, setLeaveYear] = useState(new Date().getFullYear());
@@ -45,6 +46,40 @@ export default function EmployeeDetailPage() {
     enabled: canViewReports && activeTab === 'leaves' && !!id,
   });
 
+  const qc = useQueryClient();
+
+  const { data: empDocsData, isLoading: docsLoading } = useQuery({
+    queryKey: ['employee-docs', id],
+    queryFn: () => documentService.getByEmployee(id!),
+    enabled: canEdit && activeTab === 'documents' && !!id,
+  });
+
+  const verifyMutation = useMutation({
+    mutationFn: (docId: string) => documentService.verify(docId),
+    onSuccess: () => {
+      toast.success('Document verified');
+      qc.invalidateQueries({ queryKey: ['employee-docs', id] });
+    },
+  });
+
+  const deleteDocMutation = useMutation({
+    mutationFn: (docId: string) => documentService.delete(docId),
+    onSuccess: () => {
+      toast.success('Document deleted');
+      qc.invalidateQueries({ queryKey: ['employee-docs', id] });
+    },
+  });
+
+  const handleDocDownload = async (doc: any) => {
+    try {
+      const res = await documentService.download(doc._id);
+      const { url } = res.data.data;
+      window.open(url, '_blank');
+    } catch {
+      toast.error('Failed to download document');
+    }
+  };
+
   if (isLoading) return <div className="card animate-pulse h-64" />;
   if (!emp) return <div className="card text-gray-400">Employee not found</div>;
 
@@ -58,10 +93,13 @@ export default function EmployeeDetailPage() {
       { key: 'attendance', label: 'Attendance' },
       { key: 'leaves', label: 'Leaves' },
     ] : []),
+    ...(canEdit ? [
+      { key: 'documents', label: 'Documents' },
+    ] : []),
   ] as { key: typeof activeTab; label: string }[];
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -133,12 +171,14 @@ export default function EmployeeDetailPage() {
                   { label: 'Basic', value: emp.salaryStructure.basic },
                   { label: 'HRA', value: emp.salaryStructure.hra },
                   { label: 'Gross', value: emp.salaryStructure.grossSalary },
-                  { label: 'PF Deduction', value: emp.salaryStructure.pf },
+                  { label: 'PF', value: emp.salaryStructure.pfEnabled === false ? 0 : emp.salaryStructure.pf, suffix: emp.salaryStructure.pfEnabled === false ? ' (Off)' : '' },
+                  { label: 'ESI', value: emp.salaryStructure.esiEnabled === false ? 0 : emp.salaryStructure.esi, suffix: emp.salaryStructure.esiEnabled === false ? ' (Off)' : '' },
+                  { label: 'TDS', value: emp.salaryStructure.tdsEnabled === false ? 0 : emp.salaryStructure.tds, suffix: emp.salaryStructure.tdsEnabled === false ? ' (Off)' : '' },
                   { label: 'Net Salary', value: emp.salaryStructure.netSalary, bold: true },
                   { label: 'CTC (Annual)', value: emp.salaryStructure.ctc },
-                ].map(({ label, value, bold }) => (
+                ].map(({ label, value, bold, suffix }) => (
                   <div key={label} className={`flex justify-between ${bold ? 'border-t pt-2 font-semibold' : ''}`}>
-                    <span className="text-gray-500">{label}</span>
+                    <span className="text-gray-500">{label}{suffix || ''}</span>
                     <span className="text-gray-900">₹{(value || 0).toLocaleString()}</span>
                   </div>
                 ))}
@@ -279,11 +319,28 @@ export default function EmployeeDetailPage() {
                       ))
                     : leaveRecords.map((leave: any) => (
                         <tr key={leave._id} className="hover:bg-gray-50">
-                          <td className="px-4 py-3 text-gray-700 capitalize">{leave.leaveType}</td>
+                          <td className="px-4 py-3 text-gray-700 capitalize">
+                            <div className="flex items-center gap-1.5">
+                              {leave.leaveType}
+                              {leave.isPaid === false && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-600 font-semibold uppercase">LOP</span>
+                              )}
+                              {leave.isPaid === true && (
+                                <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-green-100 text-green-600 font-semibold uppercase">Paid</span>
+                              )}
+                            </div>
+                          </td>
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                             {dayjs(leave.startDate).format('MMM D')} – {dayjs(leave.endDate).format('MMM D, YYYY')}
                           </td>
-                          <td className="px-4 py-3 text-center text-gray-700">{leave.numberOfDays}</td>
+                          <td className="px-4 py-3 text-center text-gray-700">
+                            {leave.halfDay ? (
+                              <span className="inline-flex items-center gap-1">
+                                <span className="text-yellow-600 font-semibold">{leave.numberOfDays}</span>
+                                <span className="text-xs text-yellow-500">({leave.halfDayType === 'FIRST_HALF' ? '1st Half' : '2nd Half'})</span>
+                              </span>
+                            ) : leave.numberOfDays}
+                          </td>
                           <td className="px-4 py-3 text-gray-500 max-w-[220px] truncate">{leave.reason}</td>
                           <td className="px-4 py-3">
                             <span className={leaveStatusColors[leave.status] || 'badge-gray'}>{leave.status}</span>
@@ -305,6 +362,76 @@ export default function EmployeeDetailPage() {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* ── DOCUMENTS TAB ── */}
+      {activeTab === 'documents' && canEdit && (
+        <div className="space-y-4">
+          <div className="card p-0 overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-100 bg-gray-50">
+              <h3 className="font-semibold text-gray-900">Employee Documents</h3>
+            </div>
+            {docsLoading ? (
+              <div className="p-8 text-center text-gray-400">Loading...</div>
+            ) : (
+              <div className="divide-y divide-gray-50">
+                {(empDocsData?.data?.data || []).length === 0 ? (
+                  <div className="text-center py-12 text-gray-400">
+                    <FileText size={40} className="mx-auto mb-3 opacity-40" />
+                    <p>No documents uploaded</p>
+                  </div>
+                ) : (
+                  (empDocsData?.data?.data || []).map((doc: any) => (
+                    <div key={doc._id} className="flex items-center gap-4 px-4 py-3 hover:bg-gray-50">
+                      <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                        <FileText size={20} className="text-blue-500" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium text-gray-900">{doc.name}</p>
+                        <p className="text-xs text-gray-500">
+                          {doc.type?.replace(/_/g, ' ')} ·{' '}
+                          {doc.fileSize ? `${(doc.fileSize / 1024).toFixed(1)} KB` : ''} ·{' '}
+                          {new Date(doc.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {doc.isVerified && (
+                          <span className="badge-green gap-1">
+                            <CheckCircle size={12} /> Verified
+                          </span>
+                        )}
+                        {!doc.isVerified && (
+                          <button
+                            onClick={() => verifyMutation.mutate(doc._id)}
+                            disabled={verifyMutation.isPending}
+                            className="text-xs text-green-600 hover:text-green-800 font-medium"
+                          >
+                            Verify
+                          </button>
+                        )}
+                        <button
+                          onClick={() => handleDocDownload(doc)}
+                          className="p-1.5 text-gray-400 hover:text-primary-600 hover:bg-primary-50 rounded"
+                          title="Download"
+                        >
+                          <Download size={15} />
+                        </button>
+                        <button
+                          onClick={() => {
+                            if (confirm('Delete this document?')) deleteDocMutation.mutate(doc._id);
+                          }}
+                          className="p-1.5 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded"
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </div>
       )}

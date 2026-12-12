@@ -9,6 +9,10 @@ import { User, UserDocument } from '../auth/schemas/user.schema';
 import { CreateEmployeeDto, UpdateEmployeeDto, UpdateSalaryDto, EmployeeFilterDto } from './dto/employee.dto';
 import { Role } from '../../common/decorators/roles.decorator';
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 @Injectable()
 export class EmployeesService {
   constructor(
@@ -93,11 +97,12 @@ export class EmployeesService {
     if (department) query.department = department;
     if (status) query.status = status;
     if (search) {
+      const safe = escapeRegex(search);
       query.$or = [
-        { firstName: new RegExp(search, 'i') },
-        { lastName: new RegExp(search, 'i') },
-        { email: new RegExp(search, 'i') },
-        { employeeId: new RegExp(search, 'i') },
+        { firstName: new RegExp(safe, 'i') },
+        { lastName: new RegExp(safe, 'i') },
+        { email: new RegExp(safe, 'i') },
+        { employeeId: new RegExp(safe, 'i') },
       ];
     }
 

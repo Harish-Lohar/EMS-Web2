@@ -1,6 +1,6 @@
 import {
   Controller, Get, Post, Delete, Body, Query, Param, UseGuards,
-  UploadedFile, UseInterceptors,
+  UploadedFile, UseInterceptors, ForbiddenException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
@@ -28,6 +28,7 @@ export class DocumentsController {
   constructor(private readonly documentsService: DocumentsService) {}
 
   @Post('upload')
+  @UseGuards(RolesGuard)
   @UseInterceptors(FileInterceptor('file', {
     limits: { fileSize: 10 * 1024 * 1024 }, // 10 MB
     fileFilter: (_, file, cb) => {
@@ -40,10 +41,18 @@ export class DocumentsController {
   upload(
     @UploadedFile() file: Express.Multer.File,
     @Body() dto: UploadDocumentDto,
-    @CurrentUser('_id') uploadedBy: string,
+    @CurrentUser() user: any,
   ) {
+    // Non-admin/HR users can only upload to their own employee record
+    const isAdminOrHr = user.role === 'admin' || user.role === 'hr';
+    const employeeId = isAdminOrHr ? dto.employeeId : (user.employeeId?.toString() || dto.employeeId);
+
+    if (!isAdminOrHr && user.employeeId?.toString() !== dto.employeeId) {
+      throw new ForbiddenException('You can only upload documents for your own record');
+    }
+
     return this.documentsService.uploadDocument(
-      file, dto.employeeId, dto.type, dto.name, dto.description, uploadedBy,
+      file, employeeId, dto.type, dto.name, dto.description, user._id,
     );
   }
 
@@ -66,7 +75,7 @@ export class DocumentsController {
   @Get(':id/download')
   @ApiOperation({ summary: 'Get signed download URL' })
   download(@Param('id') id: string, @CurrentUser() user: any) {
-    return this.documentsService.getSignedDownloadUrl(id, user._id, user.role);
+    return this.documentsService.getSignedDownloadUrl(id, user._id, user.role, user.employeeId?.toString());
   }
 
   @Post(':id/verify')

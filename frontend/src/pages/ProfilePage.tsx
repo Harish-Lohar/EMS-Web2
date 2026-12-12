@@ -70,6 +70,9 @@ export default function ProfilePage() {
         </div>
         <div className="grid grid-cols-2 gap-4 text-sm">
           {[
+            { label: 'Employee ID', value: profile?.employeeId?.employeeId || profile?.employeeId },
+            { label: 'Department', value: profile?.employeeId?.department },
+            { label: 'Designation', value: profile?.employeeId?.designation },
             { label: 'Email', value: profile?.email },
             { label: 'Role', value: profile?.role },
             { label: 'Status', value: profile?.isActive ? 'Active' : 'Inactive' },

@@ -103,3 +103,24 @@ export const holidayService = {
   update: (id: string, data: any) => api.put(`/holidays/${id}`, data),
   delete: (id: string) => api.delete(`/holidays/${id}`),
 };
+
+export const leaveTypeService = {
+  getAll: () => api.get('/leave-types'),
+  getOne: (id: string) => api.get(`/leave-types/${id}`),
+  create: (data: any) => api.post('/leave-types', data),
+  update: (id: string, data: any) => api.put(`/leave-types/${id}`, data),
+  delete: (id: string) => api.delete(`/leave-types/${id}`),
+};
+
+export const notificationService = {
+  getAll: (page?: number, limit?: number) => api.get('/notifications', { params: { page, limit } }),
+  getUnreadCount: () => api.get('/notifications/unread-count'),
+  markRead: (id: string) => api.patch(`/notifications/${id}/read`),
+  markAllRead: () => api.patch('/notifications/read-all'),
+  delete: (id: string) => api.delete(`/notifications/${id}`),
+};
+
+export const settingsService = {
+  getAll: () => api.get('/settings'),
+  update: (key: string, value: Record<string, any>) => api.put('/settings', { key, value }),
+};

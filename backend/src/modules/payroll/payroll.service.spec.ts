@@ -6,6 +6,8 @@ import { PayrollService } from './payroll.service';
 import { Payroll, PayrollStatus } from './schemas/payroll.schema';
 import { Employee } from '../employees/schemas/employee.schema';
 import { Attendance } from '../attendance/schemas/attendance.schema';
+import { Holiday } from '../holidays/schemas/holiday.schema';
+import { SettingsService } from '../settings/settings.service';
 import { Types } from 'mongoose';
 
 const mockPayrollModel = {
@@ -26,6 +28,17 @@ const mockEmployeeModel = {
 
 const mockAttendanceModel = {
   find: jest.fn(),
+};
+
+const mockHolidayModel = {
+  find: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }),
+};
+
+const mockSettingsService = {
+  getWorkingDays: jest.fn().mockResolvedValue([1, 2, 3, 4, 5, 6]),
+  get: jest.fn().mockResolvedValue({ days: [1, 2, 3, 4, 5, 6] }),
+  getAll: jest.fn().mockResolvedValue({}),
+  set: jest.fn(),
 };
 
 const mockPayrollQueue = {
@@ -64,6 +77,8 @@ describe('PayrollService', () => {
         { provide: getModelToken(Payroll.name), useValue: mockPayrollModel },
         { provide: getModelToken(Employee.name), useValue: mockEmployeeModel },
         { provide: getModelToken(Attendance.name), useValue: mockAttendanceModel },
+        { provide: getModelToken(Holiday.name), useValue: mockHolidayModel },
+        { provide: SettingsService, useValue: mockSettingsService },
         { provide: getQueueToken('payroll'), useValue: mockPayrollQueue },
       ],
     }).compile();
@@ -101,9 +116,9 @@ describe('PayrollService', () => {
       ).rejects.toThrow(BadRequestException);
     });
 
-    it('should throw BadRequestException if payroll already processed', async () => {
+    it('should throw BadRequestException if payroll is already paid', async () => {
       mockEmployeeModel.findById.mockResolvedValue(mockEmployee);
-      mockPayrollModel.findOne.mockResolvedValue({ status: PayrollStatus.PROCESSED });
+      mockPayrollModel.findOne.mockResolvedValue({ status: PayrollStatus.PAID });
       await expect(
         service.processPayrollForEmployee(employeeId.toString(), 1, 2024, processerId.toString()),
       ).rejects.toThrow(BadRequestException);

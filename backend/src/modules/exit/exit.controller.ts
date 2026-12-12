@@ -58,6 +58,13 @@ export class ExitController {
     return this.exitService.completeExit(id);
   }
 
+  @Patch(':id/withdraw')
+  @Roles(Role.ADMIN, Role.HR)
+  @ApiOperation({ summary: 'Withdraw exit and restore employee to active' })
+  withdraw(@Param('id') id: string) {
+    return this.exitService.withdrawExit(id);
+  }
+
   @Get(':id/experience-letter')
   @Roles(Role.ADMIN, Role.HR)
   @ApiOperation({ summary: 'Generate experience letter PDF' })

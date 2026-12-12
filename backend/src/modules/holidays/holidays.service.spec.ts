@@ -3,6 +3,8 @@ import { NotFoundException } from '@nestjs/common';
 import { getModelToken } from '@nestjs/mongoose';
 import { HolidaysService } from './holidays.service';
 import { Holiday } from './schemas/holiday.schema';
+import { User } from '../auth/schemas/user.schema';
+import { NotificationsService } from '../notifications/notifications.service';
 
 const mockHolidayModel = {
   find: jest.fn(),
@@ -10,6 +12,14 @@ const mockHolidayModel = {
   findByIdAndUpdate: jest.fn(),
   findByIdAndDelete: jest.fn(),
   create: jest.fn(),
+};
+
+const mockUserModel = {
+  find: jest.fn().mockReturnValue({ select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([]) }) }),
+};
+
+const mockNotificationsService = {
+  createBulk: jest.fn().mockResolvedValue({}),
 };
 
 const mockHoliday = {
@@ -28,6 +38,8 @@ describe('HolidaysService', () => {
       providers: [
         HolidaysService,
         { provide: getModelToken(Holiday.name), useValue: mockHolidayModel },
+        { provide: getModelToken(User.name), useValue: mockUserModel },
+        { provide: NotificationsService, useValue: mockNotificationsService },
       ],
     }).compile();
 

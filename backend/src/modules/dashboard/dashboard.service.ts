@@ -4,15 +4,16 @@ import { Model } from 'mongoose';
 import * as dayjs from 'dayjs';
 import { Employee, EmployeeDocument } from '../employees/schemas/employee.schema';
 import { Attendance, AttendanceDocument } from '../attendance/schemas/attendance.schema';
-import { Leave, LeaveDocument, LeaveStatus } from '../leave/schemas/leave.schema';
+import { LeaveRequest, LeaveRequestDocument } from '../leave/schemas/leave-request.schema';
 import { Payroll, PayrollDocument, PayrollStatus } from '../payroll/schemas/payroll.schema';
+import { LeaveStatus } from '../../common/enums/leave-status.enum';
 
 @Injectable()
 export class DashboardService {
   constructor(
     @InjectModel(Employee.name) private employeeModel: Model<EmployeeDocument>,
     @InjectModel(Attendance.name) private attendanceModel: Model<AttendanceDocument>,
-    @InjectModel(Leave.name) private leaveModel: Model<LeaveDocument>,
+    @InjectModel(LeaveRequest.name) private leaveModel: Model<LeaveRequestDocument>,
     @InjectModel(Payroll.name) private payrollModel: Model<PayrollDocument>,
   ) {}
 
@@ -28,7 +29,7 @@ export class DashboardService {
       this.employeeModel.countDocuments(),
       this.employeeModel.countDocuments({ status: 'active' }),
       this.attendanceModel.countDocuments({ date: today, status: { $in: ['present', 'wfh'] } }),
-      this.leaveModel.countDocuments({ status: LeaveStatus.PENDING }),
+      this.leaveModel.countDocuments({ status: { $in: [LeaveStatus.PENDING_MANAGER_APPROVAL, LeaveStatus.PENDING_HR_APPROVAL, LeaveStatus.PENDING_ADMIN_APPROVAL] } }),
       this.payrollModel.aggregate([
         { $match: { month: currentMonth, year: currentYear } },
         { $group: { _id: null, totalNet: { $sum: '$netSalary' }, count: { $sum: 1 } } },
@@ -120,10 +121,14 @@ export class DashboardService {
         },
       },
       {
+        $lookup: { from: 'leave_types', localField: 'leaveTypeId', foreignField: '_id', as: 'leaveTypeDoc' },
+      },
+      { $unwind: { path: '$leaveTypeDoc', preserveNullAndEmptyArrays: true } },
+      {
         $group: {
-          _id: { leaveType: '$leaveType', status: '$status' },
+          _id: { leaveType: '$leaveTypeDoc.name', status: '$status' },
           count: { $sum: 1 },
-          totalDays: { $sum: '$numberOfDays' },
+          totalDays: { $sum: '$totalDays' },
         },
       },
     ]);

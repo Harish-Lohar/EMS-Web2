@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle, XCircle, Users } from 'lucide-react';
+import { Users, Edit3 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import dayjs from 'dayjs';
-import { attendanceService } from '../../services';
+import { attendanceService, employeeService } from '../../services';
 import { useAuthStore } from '../../store/authStore';
 
 const statusColors: Record<string, string> = {
@@ -21,8 +21,9 @@ export default function AttendancePage() {
   const qc = useQueryClient();
   const [month, setMonth] = useState(new Date().getMonth() + 1);
   const [year, setYear] = useState(new Date().getFullYear());
-  const [activeTab, setActiveTab] = useState<'my' | 'team'>('my');
+  const [activeTab, setActiveTab] = useState<'my' | 'team' | 'manual'>('my');
   const isManager = user?.role === 'admin' || user?.role === 'hr' || user?.role === 'manager';
+  const isAdminOrHR = user?.role === 'admin' || user?.role === 'hr';
 
   const { data, isLoading } = useQuery({
     queryKey: ['attendance', month, year],
@@ -35,34 +36,26 @@ export default function AttendancePage() {
     enabled: isManager && activeTab === 'team',
   });
 
-  const checkInMutation = useMutation({
-    mutationFn: () => attendanceService.checkIn(),
-    onSuccess: () => {
-      toast.success('Checked in successfully!');
-      qc.invalidateQueries({ queryKey: ['attendance', month, year] });
-    },
-    onError: (err: any) => {
-      toast.error(err?.response?.data?.message || 'Check-in failed');
-    },
+  const { data: empListData } = useQuery({
+    queryKey: ['employee-list-all'],
+    queryFn: () => employeeService.getAll({ limit: 200 }),
+    enabled: isAdminOrHR && activeTab === 'manual',
   });
 
-  const checkOutMutation = useMutation({
-    mutationFn: () => attendanceService.checkOut(),
+  const manualEntryMutation = useMutation({
+    mutationFn: (data: any) => attendanceService.manualEntry(data),
     onSuccess: () => {
-      toast.success('Checked out successfully!');
-      qc.invalidateQueries({ queryKey: ['attendance', month, year] });
+      toast.success('Attendance entry recorded');
+      qc.invalidateQueries({ queryKey: ['attendance-report', month, year] });
     },
     onError: (err: any) => {
-      toast.error(err?.response?.data?.message || 'Check-out failed');
+      toast.error(err?.response?.data?.message || 'Failed to record entry');
     },
   });
 
   const records = data?.data?.data?.records || [];
   const summary = data?.data?.data?.summary || {};
   const reportRows: any[] = reportData?.data || [];
-  const todayRecord = records.find((r: any) =>
-    dayjs(r.date).format('YYYY-MM-DD') === dayjs().format('YYYY-MM-DD'),
-  );
 
   return (
     <div className="space-y-6">
@@ -79,12 +72,20 @@ export default function AttendancePage() {
             >
               My Attendance
             </button>
-            <button
-              onClick={() => setActiveTab('team')}
-              className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === 'team' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
-            >
-              <Users size={14} /> Team Report
-            </button>
+              <button
+                onClick={() => setActiveTab('team')}
+                className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === 'team' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+              >
+                <Users size={14} /> Team Report
+              </button>
+              {isAdminOrHR && (
+                <button
+                  onClick={() => setActiveTab('manual')}
+                  className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-1.5 ${activeTab === 'manual' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                >
+                  <Edit3 size={14} /> Manual Entry
+                </button>
+              )}
           </div>
         )}
       </div>
@@ -164,42 +165,74 @@ export default function AttendancePage() {
         </div>
       )}
 
+      {/* ── MANUAL ENTRY TAB ── */}
+      {isAdminOrHR && activeTab === 'manual' && (
+        <div className="card">
+          <h3 className="font-semibold text-gray-900 mb-4">Manual Attendance Entry</h3>
+          <form onSubmit={(e) => {
+            e.preventDefault();
+            const fd = new FormData(e.target as HTMLFormElement);
+            manualEntryMutation.mutate({
+              employeeId: fd.get('employeeId'),
+              date: fd.get('date'),
+              status: fd.get('status'),
+              checkIn: fd.get('checkIn') || undefined,
+              checkOut: fd.get('checkOut') || undefined,
+              remarks: fd.get('remarks') || undefined,
+            });
+            (e.target as HTMLFormElement).reset();
+          }} className="space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="label">Employee *</label>
+                <select name="employeeId" className="input" required>
+                  <option value="">Select employee</option>
+                  {(empListData?.data?.data?.employees || empListData?.data?.data || []).map((emp: any) => (
+                    <option key={emp._id} value={emp.userId || emp._id}>
+                      {emp.firstName} {emp.lastName} ({emp.employeeId})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="label">Date *</label>
+                <input name="date" type="date" className="input" required defaultValue={dayjs().format('YYYY-MM-DD')} />
+              </div>
+              <div>
+                <label className="label">Status *</label>
+                <select name="status" className="input" required>
+                  <option value="present">Present</option>
+                  <option value="absent">Absent</option>
+                  <option value="half_day">Half Day</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="wfh">Work From Home</option>
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="label">Check In (optional)</label>
+                <input name="checkIn" type="time" className="input" />
+              </div>
+              <div>
+                <label className="label">Check Out (optional)</label>
+                <input name="checkOut" type="time" className="input" />
+              </div>
+              <div>
+                <label className="label">Remarks (optional)</label>
+                <input name="remarks" className="input" placeholder="Any notes" />
+              </div>
+            </div>
+            <button type="submit" disabled={manualEntryMutation.isPending} className="btn-primary">
+              {manualEntryMutation.isPending ? 'Saving...' : 'Save Entry'}
+            </button>
+          </form>
+        </div>
+      )}
+
       {/* ── MY ATTENDANCE TAB ── */}
       {activeTab === 'my' && (
         <>
-          {/* Today's action */}
-          <div className="card flex items-center justify-between">
-            <div>
-              <p className="text-sm text-gray-500">Today</p>
-              <p className="font-semibold text-gray-900">{dayjs().format('dddd, MMMM D YYYY')}</p>
-              {todayRecord?.checkIn && (
-                <p className="text-xs text-gray-500 mt-1">
-                  In: {dayjs(todayRecord.checkIn).format('HH:mm')}
-                  {todayRecord.checkOut && ` · Out: ${dayjs(todayRecord.checkOut).format('HH:mm')}`}
-                  {todayRecord.workingHours ? ` · ${todayRecord.workingHours}h worked` : ''}
-                </p>
-              )}
-            </div>
-            <div className="flex gap-3">
-              <button
-                onClick={() => checkInMutation.mutate()}
-                disabled={!!todayRecord?.checkIn || checkInMutation.isPending}
-                className="btn-primary gap-2"
-              >
-                <CheckCircle size={16} />
-                {checkInMutation.isPending ? 'Checking in...' : 'Check In'}
-              </button>
-              <button
-                onClick={() => checkOutMutation.mutate()}
-                disabled={!todayRecord?.checkIn || !!todayRecord?.checkOut || checkOutMutation.isPending}
-                className="btn-secondary gap-2"
-              >
-                <XCircle size={16} />
-                {checkOutMutation.isPending ? 'Checking out...' : 'Check Out'}
-              </button>
-            </div>
-          </div>
-
           {/* Summary cards */}
           <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
             {[
