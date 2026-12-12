@@ -74,15 +74,21 @@ import { HealthController } from './health.controller';
             ),
           ),
         }),
-        new winston.transports.File({
-          filename: 'logs/error.log',
-          level: 'error',
-          format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-        }),
-        new winston.transports.File({
-          filename: 'logs/combined.log',
-          format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
-        }),
+        // File transports are skipped on serverless (Vercel's filesystem is
+        // read-only outside /tmp) — console transport always stays.
+        ...(process.env.VERCEL
+          ? []
+          : [
+              new winston.transports.File({
+                filename: 'logs/error.log',
+                level: 'error',
+                format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+              }),
+              new winston.transports.File({
+                filename: 'logs/combined.log',
+                format: winston.format.combine(winston.format.timestamp(), winston.format.json()),
+              }),
+            ]),
       ],
     }),
 
