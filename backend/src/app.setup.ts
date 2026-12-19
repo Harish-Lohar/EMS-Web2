@@ -85,7 +85,7 @@ export async function setupApp(app: INestApplication): Promise<void> {
     .build();
 
   const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('api/docs', app, document, {
+  SwaggerModule.setup('api-docs', app, document, {
     swaggerOptions: { persistAuthorization: true },
   });
 }

@@ -70,7 +70,7 @@ docker-compose up -d
 
 ## 📚 API Documentation9+
 
-Swagger UI available at: `http://localhost:3001/api/docs`
+Swagger UI available at: `http://localhost:3001/api-docs`
 
 ## 🧩 Modules
 

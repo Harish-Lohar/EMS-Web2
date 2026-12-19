@@ -16,7 +16,7 @@ async function bootstrap() {
   const port = configService.get<number>('PORT', 3001);
   await app.listen(port);
   logger.log(`🚀 EMS Backend running on port ${port}`, 'Bootstrap');
-  logger.log(`📚 Swagger docs at http://localhost:${port}/api/docs`, 'Bootstrap');
+  logger.log(`📚 Swagger docs at http://localhost:${port}/api-docs`, 'Bootstrap');
 }
 
 bootstrap();
