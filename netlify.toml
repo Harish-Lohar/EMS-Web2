@@ -1,6 +1,9 @@
 [build]
-  command = "cd frontend && npm run build"
-  publish = "frontend/dist"
+  # Self-contained: base here overrides the dashboard's Base directory,
+  # so command runs inside frontend/ and publish resolves to frontend/dist
+  base = "frontend"
+  command = "npm run build"
+  publish = "dist"
 
 # SPA fallback — client-side routes (e.g. /login, /dashboard) serve index.html
 [[redirects]]
