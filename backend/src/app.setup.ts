@@ -26,6 +26,14 @@ export async function setupApp(app: INestApplication): Promise<void> {
   app.use(compression());
   app.use(cookieParser());
 
+  // Friendly root response (outside the /api/v1 prefix) — mirrors EVM backend
+  app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.url.split('?')[0] === '/') {
+      return res.json({ message: 'Backend server is running' });
+    }
+    next();
+  });
+
   // CORS
   app.enableCors({
     origin: configService.get('FRONTEND_URL', 'http://localhost:3000'),
